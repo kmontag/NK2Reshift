@@ -15,7 +15,7 @@ from .volume import ZERO_DB_VOLUME, ScaledMappedControl
 
 
 class ChannelStripComponent(ChannelStripComponentBase):
-    # Optionally capped at 0 dB, see `cap_volume_at_0_db` in the
+    # Optionally scaled to 0 dB, see `scale_volume_to_0_db` in the
     # configuration.
     volume_control: typing.Any = ScaledMappedControl()
 
@@ -41,7 +41,7 @@ class ChannelStripComponent(ChannelStripComponentBase):
         super().__init__(*a, **k)
 
         assert configuration
-        if configuration.cap_volume_at_0_db:
+        if configuration.scale_volume_to_0_db:
             self.volume_control.max_parameter_value = ZERO_DB_VOLUME
 
         for view_name in ("Detail", "Detail/DeviceChain"):
