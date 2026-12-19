@@ -134,6 +134,13 @@ class Configuration(typing.NamedTuple):
     # device.
     use_best_of_banks: bool = False
 
+    # Scale the volume controls so their full range covers -inf to
+    # 0 dB instead of -inf to +6 dB. Live's takeover setting doesn't
+    # apply to controls scaled this way. Instead, after a track's
+    # volume changes from elsewhere, its control has no effect until
+    # it reaches the current volume.
+    scale_volume_to_0_db: bool = False
+
     # Bind elements to component attributes in specific modes. Each
     # override replaces the mode's own binding for the same component
     # and attribute, if any. For example, to control parameters 1-16

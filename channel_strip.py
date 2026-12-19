@@ -1,6 +1,6 @@
 import typing
 
-from ableton.v3.base import MultiSlot, listens
+from ableton.v3.base import MultiSlot, depends, listens
 from ableton.v3.control_surface.components import (
     ChannelStripComponent as ChannelStripComponentBase,
 )
@@ -10,8 +10,15 @@ from ableton.v3.control_surface.components import (
 from ableton.v3.control_surface.controls import ButtonControl
 from ableton.v3.live import liveobj_changed, liveobj_valid
 
+from .configuration import Configuration
+from .volume import ZERO_DB_VOLUME, ScaledMappedControl
+
 
 class ChannelStripComponent(ChannelStripComponentBase):
+    # Optionally scaled to 0 dB, see `scale_volume_to_0_db` in the
+    # configuration.
+    volume_control: typing.Any = ScaledMappedControl()
+
     # Selects this track, selects the first device in the chain (if
     # any), and momentarily shows the clip view, then switches to
     # device view when released.
@@ -29,8 +36,14 @@ class ChannelStripComponent(ChannelStripComponentBase):
         disabled_color="Mixer.NoTrack",
     )
 
-    def __init__(self, *a, **k):
+    @depends(configuration=None)
+    def __init__(self, *a, configuration: typing.Optional[Configuration] = None, **k):
         super().__init__(*a, **k)
+
+        assert configuration
+        if configuration.scale_volume_to_0_db:
+            self.volume_control.max_parameter_value = ZERO_DB_VOLUME
+
         for view_name in ("Detail", "Detail/DeviceChain"):
             self.register_slot(
                 MultiSlot(
