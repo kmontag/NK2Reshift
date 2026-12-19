@@ -127,6 +127,13 @@ class Configuration(typing.NamedTuple):
     # ctrl.
     initial_mode: str = "default"
 
+    # Use Live's legacy "best of" parameter banks instead of the
+    # framework's default banks. These pick slightly different
+    # parameters for built-in devices, matching the original
+    # NanoKontrol2Shift script, and provide at most 8 parameters per
+    # device.
+    use_best_of_banks: bool = False
+
     # Bind elements to component attributes in specific modes. Each
     # override replaces the mode's own binding for the same component
     # and attribute, if any. For example, to control parameters 1-16

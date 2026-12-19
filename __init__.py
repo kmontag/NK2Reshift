@@ -17,6 +17,7 @@ from ableton.v3.control_surface.capabilities import (
     inport,
     outport,
 )
+from ableton.v3.control_surface.legacy_bank_definitions import best_of_banks
 
 from .colors import Skin
 from .configuration import Configuration
@@ -90,6 +91,9 @@ class Specification(ControlSurfaceSpecification):
     # status bar covers both banks, e.g. "Macros and Macros 2", even
     # when only the knobs are bound.
     parameter_bank_size = 16
+
+    if _configuration.use_best_of_banks:
+        parameter_bank_definitions = best_of_banks()
 
 
 class NK2Reshift(ControlSurface):
