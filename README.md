@@ -156,6 +156,20 @@ configuration = Configuration(
 )
 ```
 
+To use a different configuration per Set, export a `get_configuration`
+function instead of `configuration`. It receives the current Set and
+is called whenever a Set is loaded:
+
+```python
+# user.py
+from .configuration import Configuration, ConfigurationContext
+
+def get_configuration(context: ConfigurationContext) -> Configuration:
+    if any(track.name == "Synths" for track in context.song.tracks):
+        return Configuration(initial_mode="ctrl")
+    return Configuration()
+```
+
 ### Development
 
 [Poetry](https://python-poetry.org/) must be installed to use the dev

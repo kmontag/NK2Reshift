@@ -20,27 +20,18 @@ from ableton.v3.control_surface.capabilities import (
 from ableton.v3.control_surface.legacy_bank_definitions import best_of_banks
 
 from .colors import Skin
-from .configuration import Configuration
+from .configuration import (
+    Configuration,
+    ConfigurationContext,
+    ConfigurationError,
+    load_configuration,
+)
 from .elements import NUM_SCENES, NUM_TRACKS, Elements
 from .mappings import create_mappings
 from .mixer import MixerComponent
 from .transport import TransportComponent
 
 logger = logging.getLogger(__name__)
-
-# Load a local configuration if possible, or fall back to the default.
-_local_configuration: typing.Union[None, Configuration] = None
-try:
-    from .user import (  # type: ignore
-        configuration as _local_configuration,  # type: ignore
-    )
-
-    logger.info("loaded local configuration")
-
-except (ImportError, ModuleNotFoundError):
-    logger.info("loaded default configuration")
-
-_configuration: Configuration = _local_configuration or Configuration()
 
 
 def get_capabilities():
@@ -64,6 +55,9 @@ def create_instance(c_instance):
 
 
 class Specification(ControlSurfaceSpecification):
+    # Set on the per-instance subclass created by `_create_specification`.
+    configuration: Configuration
+
     identity_response_id_bytes = (0x42, 0x13, 0x01)
     elements_type = Elements
     control_surface_skin = create_skin(skin=Skin)
@@ -92,13 +86,47 @@ class Specification(ControlSurfaceSpecification):
     # when only the knobs are bound.
     parameter_bank_size = 16
 
-    if _configuration.use_best_of_banks:
-        parameter_bank_definitions = best_of_banks()
+
+def _create_specification(
+    configuration: Configuration,
+) -> typing.Type[Specification]:
+    class ConfiguredSpecification(Specification):
+        pass
+
+    ConfiguredSpecification.configuration = configuration
+    if configuration.use_best_of_banks:
+        ConfiguredSpecification.parameter_bank_definitions = best_of_banks()
+
+    return ConfiguredSpecification
 
 
 class NK2Reshift(ControlSurface):
-    def __init__(self, *a, **k):
-        super().__init__(*a, specification=Specification, **k)
+    def __init__(self, *a, c_instance: typing.Any = None, **k):
+        assert c_instance
+
+        # The configuration has to be known before the base class
+        # creates the elements.
+        error: typing.Optional[str] = None
+        try:
+            self._configuration = load_configuration(
+                ConfigurationContext(song=c_instance.song())
+            )
+        except ConfigurationError as e:
+            error = str(e)
+            logger.error(f"using the default configuration: {error}")
+            self._configuration = Configuration()
+
+        super().__init__(
+            *a,
+            c_instance=c_instance,
+            specification=_create_specification(self._configuration),
+            **k,
+        )
+
+        if error is not None:
+            self.show_message(
+                "NK2Reshift: The configuration in user.py could not be used, so the default configuration is active. See Log.txt for details."
+            )
 
     # Dependencies to be injected throughout the application.
     #
@@ -109,16 +137,19 @@ class NK2Reshift(ControlSurface):
             super()._get_additional_dependencies() or {}
         )
 
-        deps["configuration"] = const(_configuration)
+        deps["configuration"] = const(self._configuration)
 
         return deps
 
     @staticmethod
     def _create_elements(specification: ControlSurfaceSpecification):
+        assert issubclass(typing.cast(type, specification), Specification)
+        configuration = typing.cast(Specification, specification).configuration
+
         # Element creation happens before the main dependency injector
         # is built, so we need to explicitly inject any necessary
         # dependencies for this stage.
-        with inject(configuration=const(_configuration)).everywhere():
+        with inject(configuration=const(configuration)).everywhere():
             return super(NK2Reshift, NK2Reshift)._create_elements(specification)
 
     def setup(self):
