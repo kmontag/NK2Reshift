@@ -13,6 +13,8 @@ package-mode = false
 python = ">=3.12"
 
 [tool.poetry.group.dev.dependencies]
+# Type stubs for the `Live` module. Releases track Live versions.
+ableton-live-stubs = "12.3.6.post8"
 decompyle3 = "~3.9.0"
 pyright = "1.1.345"
 ruff = "0.1.13"

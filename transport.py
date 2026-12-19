@@ -49,11 +49,17 @@ class TransportComponent(TransportComponentBase):
         self.song.tempo = max(TEMPO_MIN, min(TEMPO_MAX, self.song.tempo + amount))
 
     def _get_next_clip_trigger_quantization(self, start):
+        # Boost.Python enums map indices to values in `values`, which
+        # the Live stubs don't declare.
+        quantization_values: typing.Dict[int, typing.Any] = typing.cast(
+            typing.Any, Live.Song.Quantization
+        ).values
+
         new_index = int(start) + 1
-        if new_index not in Live.Song.Quantization.values:
+        if new_index not in quantization_values:
             new_index = 0
 
-        result = Live.Song.Quantization.values[new_index]
+        result = quantization_values[new_index]
 
         # Skip to the next value if the result is in the blacklist.
         if result in IGNORED_QUANTIZATIONS:
