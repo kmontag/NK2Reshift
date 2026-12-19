@@ -37,7 +37,12 @@ class ChannelStripComponent(ChannelStripComponentBase):
     )
 
     @depends(configuration=None)
-    def __init__(self, *a, configuration: typing.Optional[Configuration] = None, **k):
+    def __init__(
+        self,
+        *a: typing.Any,
+        configuration: Configuration | None = None,
+        **k: typing.Any,
+    ) -> None:
         super().__init__(*a, **k)
 
         assert configuration
@@ -65,7 +70,7 @@ class ChannelStripComponent(ChannelStripComponentBase):
         self.__on_track_select_button_is_held_value.subject = self.track_select_button
 
     @clip_view_button.pressed
-    def clip_view_button(self, _):  # type: ignore
+    def clip_view_button(self, _: typing.Any) -> None:  # pyright: ignore[reportRedeclaration]
         assert self.song
         if liveobj_changed(self.song.view.selected_track, self._track):
             self.song.view.selected_track = self._track
@@ -74,16 +79,16 @@ class ChannelStripComponent(ChannelStripComponentBase):
         self._select_first_device()
 
     @clip_view_button.released
-    def clip_view_button(self, _):
+    def clip_view_button(self, _: typing.Any) -> None:
         self._show_device_view()
 
     @reset_send_button.pressed
-    def reset_send_button(self, _):
+    def reset_send_button(self, _: typing.Any) -> None:
         # Help out the type checker. In practice this should actually
         # be our own custom MixerComponent, but it doesn't really
         # matter.
         assert isinstance(self.parent, MixerComponentBase)
-        send_index = self.parent._send_index_control.send_index or 0
+        send_index = self.parent._send_index_control.send_index or 0  # noqa: SLF001
 
         assert self._track
         sends = self._track.mixer_device.sends
@@ -91,12 +96,12 @@ class ChannelStripComponent(ChannelStripComponentBase):
         if send_index < len(sends):
             sends[send_index].value = 0
 
-    def update(self):
+    def update(self) -> None:
         super().update()
         self._update_clip_view_button()
         self._update_reset_send_button()
 
-    def _select_first_device(self):
+    def _select_first_device(self) -> None:
         assert self.song
         assert self._track
 
@@ -104,17 +109,17 @@ class ChannelStripComponent(ChannelStripComponentBase):
         if devices is not None and len(devices) > 0:
             self.song.view.select_device(devices[0])
 
-    def _show_clip_view(self):
+    def _show_clip_view(self) -> None:
         self.application.view.show_view("Detail/Clip")
 
-    def _show_device_view(self):
+    def _show_device_view(self) -> None:
         self.application.view.show_view("Detail/DeviceChain")
 
-    def _toggle_track_folded(self):
+    def _toggle_track_folded(self) -> None:
         if self._track and self._track.is_foldable:
             self._track.fold_state = not self._track.fold_state
 
-    def _update_clip_view_button(self):
+    def _update_clip_view_button(self) -> None:
         assert self.song
 
         has_clip_slots = self._has_clip_slots()
@@ -131,11 +136,11 @@ class ChannelStripComponent(ChannelStripComponentBase):
                 and not liveobj_changed(self.song.view.selected_track, self._track)
             )
 
-    def _update_reset_send_button(self):
+    def _update_reset_send_button(self) -> None:
         self.reset_send_button.enabled = self._has_sends()
 
-    def _has_sends(self):
-        return (
+    def _has_sends(self) -> bool:
+        return bool(
             liveobj_valid(self._track)
             and self.song
             and self._track
@@ -143,14 +148,14 @@ class ChannelStripComponent(ChannelStripComponentBase):
             and len(self._track.mixer_device.sends) > 0
         )
 
-    def _has_clip_slots(self):
-        return (
+    def _has_clip_slots(self) -> bool:
+        return bool(
             self._track
             and liveobj_valid(self._track)
             and len(self._track.clip_slots) > 0
         )
 
     @listens("is_held")
-    def __on_track_select_button_is_held_value(self, is_held):
+    def __on_track_select_button_is_held_value(self, is_held: bool) -> None:  # noqa: FBT001
         if is_held:
             self._toggle_track_folded()

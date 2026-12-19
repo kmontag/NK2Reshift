@@ -37,6 +37,7 @@ import importlib
 import Live
 import logging
 import traceback
+import types
 import typing
 
 from ableton.v3.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, MIDI_PB_TYPE
@@ -64,25 +65,29 @@ class EncoderConfiguration(typing.NamedTuple):
     map_mode: int
 
 
-def cc_button(identifier, channel=DEFAULT_CHANNEL):
+def cc_button(identifier: int, channel: int = DEFAULT_CHANNEL) -> ButtonConfiguration:
     return ButtonConfiguration(
         identifier=identifier, msg_type=MIDI_CC_TYPE, channel=channel
     )
 
 
-def cc_encoder(identifier, channel=DEFAULT_CHANNEL, map_mode=MAP_MODES.absolute):
+def cc_encoder(
+    identifier: int,
+    channel: int = DEFAULT_CHANNEL,
+    map_mode: int = MAP_MODES.absolute,
+) -> EncoderConfiguration:
     return EncoderConfiguration(
         identifier=identifier, msg_type=MIDI_CC_TYPE, channel=channel, map_mode=map_mode
     )
 
 
-def note_button(identifier, channel=DEFAULT_CHANNEL):
+def note_button(identifier: int, channel: int = DEFAULT_CHANNEL) -> ButtonConfiguration:
     return ButtonConfiguration(
         identifier=identifier, msg_type=MIDI_NOTE_TYPE, channel=channel
     )
 
 
-def pb_encoder(channel=DEFAULT_CHANNEL):
+def pb_encoder(channel: int = DEFAULT_CHANNEL) -> EncoderConfiguration:
     return EncoderConfiguration(
         identifier=0,
         msg_type=MIDI_PB_TYPE,
@@ -113,7 +118,7 @@ OverrideElement = typing.Union["ElementName", typing.Sequence["ElementName"]]
 
 # Element, component name, attribute name, e.g. (("knobs", "sliders"),
 # "Device", "parameter_controls").
-ElementOverride = typing.Tuple[OverrideElement, str, str]
+ElementOverride = tuple[OverrideElement, str, str]
 
 
 class Configuration(typing.NamedTuple):
@@ -146,19 +151,23 @@ class Configuration(typing.NamedTuple):
     record_button: ButtonConfiguration = note_button(95)
 
     # Channel strip buttons.
-    solo_buttons: typing.List[ButtonConfiguration] = [
+    solo_buttons: typing.Sequence[ButtonConfiguration] = tuple(
         note_button(8 + i) for i in range(8)
-    ]
-    mute_buttons: typing.List[ButtonConfiguration] = [
+    )
+    mute_buttons: typing.Sequence[ButtonConfiguration] = tuple(
         note_button(16 + i) for i in range(8)
-    ]
-    arm_buttons: typing.List[ButtonConfiguration] = [note_button(i) for i in range(8)]
+    )
+    arm_buttons: typing.Sequence[ButtonConfiguration] = tuple(
+        note_button(i) for i in range(8)
+    )
 
     # Encoders.
-    sliders: typing.List[EncoderConfiguration] = [pb_encoder(i) for i in range(8)]
-    knobs: typing.List[EncoderConfiguration] = [
+    sliders: typing.Sequence[EncoderConfiguration] = tuple(
+        pb_encoder(i) for i in range(8)
+    )
+    knobs: typing.Sequence[EncoderConfiguration] = tuple(
         cc_encoder(16 + i, map_mode=MAP_MODES.relative_signed_bit) for i in range(8)
-    ]
+    )
 
     #### Control surface behavior.
 
@@ -205,25 +214,27 @@ class Configuration(typing.NamedTuple):
     #
     # Valid element names are listed in `ElementName`. Component and
     # attribute names are those used in `create_mappings`.
-    override_elements: typing.Dict[ModeName, typing.List[ElementOverride]] = {}
+    override_elements: typing.Mapping[ModeName, typing.Sequence[ElementOverride]] = (
+        types.MappingProxyType({})
+    )
 
 
-# To use the original NanoKontrol2Shift configuration, do something
-# like the following in `user.py`:
+# Control mappings from the original NanoKontrol2Shift layout. To use
+# them, do something like the following in `user.py`:
 #
 #   # user.py
 #   from .configuration import NanoKontrol2ShiftConfiguration
 #
 #   configuration = NanoKontrol2ShiftConfiguration()
 #
-# Control mappings from the original NanoKontrol2Shift layout. Other
-# settings can be passed as keyword arguments, e.g.
+# Other settings can be passed as keyword arguments, e.g.
 # `NanoKontrol2ShiftConfiguration(initial_mode="ctrl")`.
 #
 # This is a function rather than a `Configuration` subclass, since
 # fields overridden in a NamedTuple subclass shadow the values passed
-# to the constructor.
-def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:
+# to the constructor. It keeps its class-style name so existing
+# `user.py` files keep working.
+def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:  # noqa: N802
     return Configuration(
         track_left_button=cc_button(40),
         track_right_button=cc_button(41),
@@ -236,11 +247,11 @@ def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:
         stop_button=cc_button(48),
         play_button=cc_button(49),
         record_button=cc_button(50),
-        solo_buttons=[cc_button(16 + i) for i in range(8)],
-        mute_buttons=[cc_button(24 + i) for i in range(8)],
-        arm_buttons=[cc_button(32 + i) for i in range(8)],
-        sliders=[cc_encoder(i) for i in range(8)],
-        knobs=[cc_encoder(8 + i) for i in range(8)],
+        solo_buttons=tuple(cc_button(16 + i) for i in range(8)),
+        mute_buttons=tuple(cc_button(24 + i) for i in range(8)),
+        arm_buttons=tuple(cc_button(32 + i) for i in range(8)),
+        sliders=tuple(cc_encoder(i) for i in range(8)),
+        knobs=tuple(cc_encoder(8 + i) for i in range(8)),
     )._replace(**overrides)
 
 
@@ -253,7 +264,7 @@ class ConfigurationError(Exception):
 # if the configuration is invalid.
 def validate_configuration(configuration: Configuration) -> None:
     # Imported here, since `elements` imports this module.
-    from .elements import ElementName
+    from .elements import ElementName  # noqa: PLC0415
 
     unknown_modes = set(configuration.override_elements) - set(
         typing.get_args(ModeName)
@@ -298,7 +309,8 @@ def load_configuration(context: ConfigurationContext) -> Configuration:
             ) from None
         logger.info("loaded default configuration")
         return Configuration()
-    except Exception:
+    # Any error in `user.py` falls back to the default configuration.
+    except Exception:  # noqa: BLE001
         raise ConfigurationError(
             f"user.py could not be loaded:\n{traceback.format_exc()}"
         ) from None
@@ -314,7 +326,7 @@ def load_configuration(context: ConfigurationContext) -> Configuration:
     if has_get_configuration:
         try:
             configuration = user_module.get_configuration(context)
-        except Exception:
+        except Exception:  # noqa: BLE001
             raise ConfigurationError(
                 f"get_configuration in user.py raised an error:\n{traceback.format_exc()}"
             ) from None

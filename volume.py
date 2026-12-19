@@ -33,19 +33,19 @@ class ScaledMappedControl(MappedControl):
     """
 
     class State(MappedControl.State):
-        def __init__(self, *a, **k):
-            self._max_parameter_value: typing.Optional[float] = None
-            self._last_target: typing.Optional[float] = None
-            self._last_set_value: typing.Optional[float] = None
+        def __init__(self, *a: typing.Any, **k: typing.Any) -> None:
+            self._max_parameter_value: float | None = None
+            self._last_target: float | None = None
+            self._last_set_value: float | None = None
             self._is_picked_up = False
             super().__init__(*a, **k)
 
         @property
-        def max_parameter_value(self) -> typing.Optional[float]:
+        def max_parameter_value(self) -> float | None:
             return self._max_parameter_value
 
         @max_parameter_value.setter
-        def max_parameter_value(self, value: typing.Optional[float]):
+        def max_parameter_value(self, value: float | None) -> None:
             self._max_parameter_value = value
             self._reset_pickup()
             self._update_direct_connection()
@@ -53,32 +53,32 @@ class ScaledMappedControl(MappedControl):
 
         @property
         def mapped_parameter(self) -> typing.Any:
-            return MappedControl.State.mapped_parameter.fget(self)  # type: ignore
+            return MappedControl.State.mapped_parameter.fget(self)  # pyright: ignore[reportOptionalCall]
 
         @mapped_parameter.setter
-        def mapped_parameter(self, direct_mapping: typing.Any):
+        def mapped_parameter(self, direct_mapping: typing.Any) -> None:
             if direct_mapping != self.mapped_parameter:
                 self._reset_pickup()
-            MappedControl.State.mapped_parameter.fset(self, direct_mapping)  # type: ignore
+            MappedControl.State.mapped_parameter.fset(self, direct_mapping)  # pyright: ignore[reportOptionalCall]
 
-        def set_control_element(self, control_element: typing.Any):
+        def set_control_element(self, control_element: typing.Any) -> None:
             self._reset_pickup()
             super().set_control_element(control_element)
 
-        def _update_direct_connection(self):
+        def _update_direct_connection(self) -> None:
             if self._max_parameter_value is None:
                 super()._update_direct_connection()
             elif self._control_element:
                 self._control_element.release_parameter()
 
-        def _update_value_slot(self):
+        def _update_value_slot(self) -> None:
             if self._max_parameter_value is None:
                 super()._update_value_slot()
             else:
                 assert self._value_slot
                 self._value_slot.subject = self._control_element
 
-        def _on_value(self, value: int, *a, **k):
+        def _on_value(self, value: int, *a: typing.Any, **k: typing.Any) -> None:
             if self._max_parameter_value is None:
                 super()._on_value(value, *a, **k)
                 return
@@ -120,7 +120,7 @@ class ScaledMappedControl(MappedControl):
                 parameter.value = target
                 self._last_set_value = parameter.value
 
-        def _reset_pickup(self):
+        def _reset_pickup(self) -> None:
             self._last_target = None
             self._last_set_value = None
             self._is_picked_up = False

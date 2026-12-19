@@ -49,19 +49,37 @@ target-version = "py311"
 extend-exclude = ["__ext__"]
 
 [tool.ruff.lint]
-# Rules are listed explicitly rather than extending ruff's defaults,
-# which change between ruff versions.
-#
-# - ARG: unused arguments
-# - B: flake8-bugbear
-# - E: pycodestyle errors
-# - F: pyflakes
-# - I: import sorting
-# - W: pycodestyle warnings
-select = ["ARG", "B", "E", "F", "I", "W"]
-# Turn off strict max line length; B950 allows for exceeding the max
-# line length in some cases.
-ignore = ["E501"]
+# Enable every rule, except those that conflict with the formatter or
+# with how this project is written. New rules from a ruff update apply
+# once the pinned version is bumped.
+select = ["ALL"]
+ignore = [
+  # Typing `Any` is unavoidable when working with the untyped Live
+  # framework.
+  "ANN401",
+  # `dict(...)` keyword syntax matches the layer definitions it
+  # produces in the mappings.
+  "C408",
+  # Conflicts with the formatter.
+  "COM812",
+  # No per-file copyright notices; see LICENSE.
+  "CPY001",
+  # Code is documented with comments rather than docstrings.
+  "D",
+  # Line length is left to the formatter.
+  "E501",
+  # Comments contain configuration examples, which look like code.
+  "ERA001",
+  # Exception messages are written at the raise site.
+  "EM",
+  "TRY003",
+  # Asserts are used for type narrowing.
+  "S101",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The package name is chosen by users when installing the script.
+"__init__.py" = ["N999"]
 
 [tool.ruff.lint.isort]
 # Explicitly specify Live as a standard library to avoid potential

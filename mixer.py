@@ -11,11 +11,13 @@ class MixerComponent(MixerComponentBase):
     @depends(show_message=None)
     def __init__(
         self,
-        *a,
-        channel_strip_component_type=ChannelStripComponent,
-        show_message: typing.Optional[typing.Callable[[str], typing.Any]] = None,
-        **k,
-    ):
+        *a: typing.Any,
+        channel_strip_component_type: type[
+            ChannelStripComponent
+        ] = ChannelStripComponent,
+        show_message: typing.Callable[[str], typing.Any] | None = None,
+        **k: typing.Any,
+    ) -> None:
         super().__init__(
             *a, channel_strip_component_type=channel_strip_component_type, **k
         )
@@ -26,22 +28,22 @@ class MixerComponent(MixerComponentBase):
         self._clip_view_buttons = None
         self._reset_send_buttons = None
 
-    def set_clip_view_buttons(self, buttons):
+    def set_clip_view_buttons(self, buttons: typing.Any) -> None:
         self._clip_view_buttons = buttons
         for strip, button in zip_longest(self._channel_strips, buttons or []):
             assert isinstance(strip, ChannelStripComponent)
             strip.clip_view_button.set_control_element(button)
             strip.update()
 
-    def set_reset_send_buttons(self, buttons):
+    def set_reset_send_buttons(self, buttons: typing.Any) -> None:
         self._reset_send_buttons = buttons
         for strip, button in zip_longest(self._channel_strips, buttons or []):
             assert isinstance(strip, ChannelStripComponent)
             strip.reset_send_button.set_control_element(button)
             strip.update()
 
-    def _on_send_index_changed(self):
+    def _on_send_index_changed(self) -> None:
         self._show_message(
             f"Controlling Send {self._send_index_control.send_index + 1}"
         )
-        return super()._on_send_index_changed()
+        super()._on_send_index_changed()

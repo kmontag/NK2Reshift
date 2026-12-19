@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import typing
+
 from ableton.v3.control_surface.colors import BasicColors
 from ableton.v3.control_surface.elements import Color
 
@@ -13,19 +15,19 @@ class BlinkManager:
     class ValueGenerator:
         def __init__(
             self, parent: BlinkManager, ticks_per_toggle: int, cycle_position: int
-        ):
+        ) -> None:
             self._parent = parent
             self._ticks_per_toggle = ticks_per_toggle
             self._cycle_position = cycle_position
 
         @property
-        def ticks_per_toggle(self):
+        def ticks_per_toggle(self) -> int:
             return self._ticks_per_toggle
 
         # This is expected to be called once on every tick while the blink is active.
-        def on_tick(self):
+        def on_tick(self) -> None:
             self._cycle_position = (self._cycle_position + 1) % self._parent.cycle_ticks
-            self._parent._set_cycle_position(self._cycle_position)
+            self._parent._set_cycle_position(self._cycle_position)  # noqa: SLF001
 
         # Get the value that should be sent to the button on the
         # current tick. This should be accessed after `on_tick` is
@@ -43,10 +45,10 @@ class BlinkManager:
             # Initially lit, then turned off for the second half of the cycle.
             return 127 if toggle_cycle_position < self._ticks_per_toggle else 0
 
-        def disconnect(self):
-            self._parent._value_generator_disconnected()
+        def disconnect(self) -> None:
+            self._parent._value_generator_disconnected()  # noqa: SLF001
 
-    def __init__(self, cycle_ticks: int):
+    def __init__(self, cycle_ticks: int) -> None:
         self._cycle_ticks = cycle_ticks
         self._cycle_position = 0
         self._num_active_value_generators = 0
@@ -55,7 +57,7 @@ class BlinkManager:
     def cycle_ticks(self) -> int:
         return self._cycle_ticks
 
-    def get_value_generator(self, ticks_per_toggle: int):
+    def get_value_generator(self, ticks_per_toggle: int) -> ValueGenerator:
         if self._num_active_value_generators == 0:
             # UX hack - if there are no other buttons currently
             # blinking, advance the cycle position to start in the OFF
@@ -79,7 +81,7 @@ class BlinkManager:
             cycle_position=self._cycle_position,
         )
 
-    def _value_generator_disconnected(self):
+    def _value_generator_disconnected(self) -> None:
         # This method shouldn't be called except by a currently-active value generator.
         self._num_active_value_generators -= 1
         assert self._num_active_value_generators >= 0
@@ -91,14 +93,16 @@ class BlinkManager:
     # Called by all active value generators on every tick. The value
     # generators should always all be at the same cycle position, so
     # repeated calls on the same tick will just be a no-op.
-    def _set_cycle_position(self, cycle_position: int):
+    def _set_cycle_position(self, cycle_position: int) -> None:
         self._cycle_position = cycle_position
 
 
 # A color which interacts with our custom `BlinkingButtonElement` to
 # send blinking effects.
 class BlinkingColor(Color):
-    def __init__(self, ticks: int, blink_manager: BlinkManager, *a, **k):
+    def __init__(
+        self, ticks: int, blink_manager: BlinkManager, *a: typing.Any, **k: typing.Any
+    ) -> None:
         """
         :param int ticks: the number of task ticks (one per 100ms) comprising a single ON
                           or OFF period for the button. In practice, the number of ticks
@@ -111,10 +115,10 @@ class BlinkingColor(Color):
         self._blink_manager = blink_manager
 
     @property
-    def ticks(self):
+    def ticks(self) -> int:
         return self._ticks
 
-    def draw(self, interface):
+    def draw(self, interface: typing.Any) -> None:
         # Any button to which this color is assigned must implement
         # our custom `BlinkingButtonElement` interface.
         interface.send_blink(self.ticks, self._blink_manager)

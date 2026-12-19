@@ -13,91 +13,111 @@ ALT_BUTTON = "play_button"
 CTRL_BUTTON = "record_button"
 
 
+# A layer specification, i.e. a component name and its bindings.
+Layer = dict[str, typing.Any]
+
+
+# Layers shared by all modes. These are bound per-mode rather than
+# globally so that the configuration can override them.
+def _common_layers() -> list[Layer]:
+    return [
+        dict(
+            component="Session_Navigation",
+            up_button="rewind_button",
+            down_button="fast_forward_button",
+            left_button="track_left_button",
+            right_button="track_right_button",
+        ),
+        dict(component="Mixer", volume_controls="sliders"),
+    ]
+
+
+# The common setup shared by default, shift, and alt modes.
+#
+# The raw object gets modified during mode creation, so we need to
+# recreate the object whenever it's needed.
+def _sends_mode() -> Layer:
+    return dict(
+        component="Mixer",
+        send_controls="knobs",
+        next_send_index_button="marker_right_button",
+        prev_send_index_button="marker_left_button",
+    )
+
+
+# Resolve an override's element to the name of an attribute on the
+# elements container. A sequence of names is combined into a single-row
+# matrix, created once and shared across modes.
+def _element_name(elements: typing.Any, element: OverrideElement) -> str:
+    if isinstance(element, str):
+        return element
+
+    name = "_and_".join(element)
+    if not hasattr(elements, name):
+        controls: list[typing.Any] = []
+        for part in element:
+            control = getattr(elements, part)
+            if isinstance(control, ButtonMatrixElement):
+                # The framework's own `ElementsBase` reads this too.
+                controls.extend(
+                    c
+                    for row in control._orig_buttons  # noqa: SLF001
+                    for c in row
+                )
+            else:
+                controls.append(control)
+        setattr(
+            elements,
+            name,
+            ButtonMatrixElement(name=name, rows=[controls], is_private=True),
+        )
+    return name
+
+
+# Build the full layer list for a mode: the common layers, the mode's
+# own layers, and the configured overrides. Bindings for overridden
+# attributes are removed from the other layers.
+def _mode_layers(
+    configuration: Configuration,
+    elements: typing.Any,
+    mode_name: ModeName,
+    layers: list[typing.Any],
+) -> list[typing.Any]:
+    layers = [*_common_layers(), *layers]
+    overrides = configuration.override_elements.get(mode_name, [])
+    for _, component, attribute in overrides:
+        for layer in layers:
+            if isinstance(layer, dict) and layer.get("component") == component:
+                layer.pop(attribute, None)
+    return [
+        *layers,
+        *(
+            {"component": component, attribute: _element_name(elements, element)}
+            for element, component, attribute in overrides
+        ),
+    ]
+
+
 @depends(configuration=None)
 def create_mappings(
-    control_surface: ControlSurface, configuration: typing.Optional[Configuration]
-):
+    control_surface: ControlSurface, configuration: Configuration | None
+) -> dict[str, typing.Any]:
     assert configuration
-    mappings = {}
+    mappings: dict[str, typing.Any] = {}
 
-    # Layers shared by all modes. These are bound per-mode rather than
-    # globally so that the configuration can override them.
-    def common_layers():
-        return [
-            dict(
-                component="Session_Navigation",
-                up_button="rewind_button",
-                down_button="fast_forward_button",
-                left_button="track_left_button",
-                right_button="track_right_button",
-            ),
-            dict(component="Mixer", volume_controls="sliders"),
-        ]
-
-    # The common setup shared by default, shift, and alt modes.
-    #
-    # The raw object gets modified during mode creation, so we need to
-    # recreate the object whenever it's needed.
-    def sends_mode():
-        return dict(
-            component="Mixer",
-            send_controls="knobs",
-            next_send_index_button="marker_right_button",
-            prev_send_index_button="marker_left_button",
-        )
+    def mode_layers(mode_name: ModeName, layers: list[typing.Any]) -> list[typing.Any]:
+        return _mode_layers(configuration, control_surface.elements, mode_name, layers)
 
     # A mode that just selects another mode. We use this to get a
     # different button color when selecting e.g. SHIFT mode from
     # DEFAULT mode versus SHIFT mode from ALT mode. Specifically, in
     # DEFAULT mode, all mode buttons are lit, but in the other modes,
     # only the back-to-DEFAULT button is lit.
-    def set_selected_mode_mode(target_mode_name):
-        def on_enter():
+    def set_selected_mode_mode(target_mode_name: str) -> CallFunctionMode:
+        def on_enter() -> None:
             control_surface.component_map["Modes"].selected_mode = target_mode_name
 
         return CallFunctionMode(on_enter_fn=on_enter)
-
-    # Resolve an override's element to the name of an attribute on the
-    # elements container. A sequence of names is combined into a
-    # single-row matrix, created once and shared across modes.
-    def element_name(element: OverrideElement) -> str:
-        if isinstance(element, str):
-            return element
-
-        elements = control_surface.elements
-        name = "_and_".join(element)
-        if not hasattr(elements, name):
-            controls: typing.List[typing.Any] = []
-            for part in element:
-                control = getattr(elements, part)
-                if isinstance(control, ButtonMatrixElement):
-                    controls.extend(c for row in control._orig_buttons for c in row)
-                else:
-                    controls.append(control)
-            setattr(
-                elements,
-                name,
-                ButtonMatrixElement(name=name, rows=[controls], is_private=True),
-            )
-        return name
-
-    # Build the full layer list for a mode: the common layers, the
-    # mode's own layers, and the configured overrides. Bindings for
-    # overridden attributes are removed from the other layers.
-    def mode_layers(mode_name: ModeName, layers: typing.List[typing.Any]):
-        layers = [*common_layers(), *layers]
-        overrides = configuration.override_elements.get(mode_name, [])
-        for _, component, attribute in overrides:
-            for layer in layers:
-                if isinstance(layer, dict) and layer.get("component") == component:
-                    layer.pop(attribute, None)
-        return [
-            *layers,
-            *(
-                {"component": component, attribute: element_name(element)}
-                for element, component, attribute in overrides
-            ),
-        ]
 
     mappings["Modes"] = dict(
         initial=set_selected_mode_mode(configuration.initial_mode),
@@ -113,7 +133,7 @@ def create_mappings(
                         component="Session",
                         clip_launch_buttons="mixer_buttons",
                     ),
-                    sends_mode(),
+                    _sends_mode(),
                 ],
             ),
         ),
@@ -136,7 +156,7 @@ def create_mappings(
                         alt_button=ALT_BUTTON,
                         ctrl_button=CTRL_BUTTON,
                     ),
-                    sends_mode(),
+                    _sends_mode(),
                 ],
             ),
         ),
@@ -159,7 +179,7 @@ def create_mappings(
                         default_button=ALT_BUTTON,
                         ctrl_button=CTRL_BUTTON,
                     ),
-                    sends_mode(),
+                    _sends_mode(),
                 ],
             ),
         ),
