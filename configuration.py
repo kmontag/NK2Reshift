@@ -31,6 +31,7 @@
 # If `user.py` can't be loaded or doesn't provide a valid
 # configuration, the default configuration is used, and the error is
 # written to Live's log.
+import collections.abc
 import dataclasses
 import importlib
 import Live
@@ -106,9 +107,9 @@ class ConfigurationContext:
 
 ModeName = typing.Literal["default", "shift", "alt", "ctrl"]
 
-# An element name, or a tuple of element names to be combined into a
-# single control list in the given order.
-OverrideElement = typing.Union["ElementName", typing.Tuple["ElementName", ...]]
+# An element name, or a sequence (e.g. tuple or list) of element names
+# to be combined into a single control list in the given order.
+OverrideElement = typing.Union["ElementName", typing.Sequence["ElementName"]]
 
 # Element, component name, attribute name, e.g. (("knobs", "sliders"),
 # "Device", "parameter_controls").
@@ -189,11 +190,11 @@ class Configuration(typing.NamedTuple):
     #       "ctrl": [(("knobs", "sliders"), "Device", "parameter_controls")]
     #   }
     #
-    # The element can be a single name, or a tuple of names to combine
-    # several elements into one list of controls. Controls are taken
-    # in the order the names are listed, and each matrix contributes
-    # all of its controls. In the example above, the knobs are
-    # parameters 1-8 and the sliders are parameters 9-16. Listing
+    # The element can be a single name, or a tuple or list of names to
+    # combine several elements into one list of controls. Controls are
+    # taken in the order the names are listed, and each matrix
+    # contributes all of its controls. In the example above, the knobs
+    # are parameters 1-8 and the sliders are parameters 9-16. Listing
     # ("sliders", "knobs") instead would swap them. Single buttons can
     # be mixed in too, e.g. ("solo_buttons", "cycle_button") gives 9
     # buttons.
@@ -258,6 +259,15 @@ def validate_configuration(configuration: Configuration) -> None:
     )
     if unknown_modes:
         raise ConfigurationError(f"Unknown modes in override_elements: {unknown_modes}")
+
+    # Unordered collections like sets are rejected, since the order of
+    # names determines the order of controls.
+    for overrides in configuration.override_elements.values():
+        for element, _, _ in overrides:
+            if not isinstance(element, collections.abc.Sequence):
+                raise ConfigurationError(
+                    f"Elements in override_elements must be a name or a tuple or list of names: {element!r}"
+                )
 
     unknown_elements = {
         name

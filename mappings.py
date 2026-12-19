@@ -58,8 +58,8 @@ def create_mappings(
         return CallFunctionMode(on_enter_fn=on_enter)
 
     # Resolve an override's element to the name of an attribute on the
-    # elements container. A tuple of names is combined into a single-row
-    # matrix, created once and shared across modes.
+    # elements container. A sequence of names is combined into a
+    # single-row matrix, created once and shared across modes.
     def element_name(element: OverrideElement) -> str:
         if isinstance(element, str):
             return element
