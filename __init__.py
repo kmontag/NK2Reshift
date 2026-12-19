@@ -17,7 +17,6 @@ from ableton.v3.control_surface.capabilities import (
     inport,
     outport,
 )
-from ableton.v3.control_surface.legacy_bank_definitions import best_of_banks
 
 from .colors import Skin
 from .configuration import Configuration
@@ -75,23 +74,21 @@ class Specification(ControlSurfaceSpecification):
         "Transport": TransportComponent,
     }
 
-    # Use legacy parameter banks to preserve behavior from the
-    # original script.
-    parameter_bank_definitions = best_of_banks()
-
-    # Provide up to 16 parameters for the selected device. The default
-    # mappings only bind the 8 knobs to the device, and the device
-    # component connects only as many parameters as it has controls,
-    # so the knobs get parameters 1-8 and parameters 9-16 go unused.
+    # Use the framework's default bank definitions, and provide up to
+    # 16 parameters for the selected device, i.e. two banks at a time.
+    # The default mappings only bind the 8 knobs to the device, and
+    # the device component connects only as many parameters as it has
+    # controls, so the knobs get parameters 1-8 and parameters 9-16 go
+    # unused.
     # Parameters 9-16 are only reachable through `override_elements`
     # in the configuration, by binding more than 8 controls to the
     # device's `parameter_controls`, e.g. ("knobs", "sliders") to
     # control all 16 macros of a rack.
     #
-    # Devices with a best-of bank only provide that bank's 8
-    # parameters. For devices with more than one bank, the bank name
-    # shown in the status bar covers both banks, e.g. "Macros and
-    # Macros 2", even when only the knobs are bound.
+    # Devices with only one bank provide just its 8 parameters. For
+    # devices with more than one bank, the bank name shown in the
+    # status bar covers both banks, e.g. "Macros and Macros 2", even
+    # when only the knobs are bound.
     parameter_bank_size = 16
 
 
