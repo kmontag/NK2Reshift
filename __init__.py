@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import typing
 
@@ -31,10 +33,13 @@ from .mappings import create_mappings
 from .mixer import MixerComponent
 from .transport import TransportComponent
 
+if typing.TYPE_CHECKING:
+    import Live
+
 logger = logging.getLogger(__name__)
 
 
-def get_capabilities():
+def get_capabilities() -> dict[str, typing.Any]:
     return {
         CONTROLLER_ID_KEY: controller_id(
             vendor_id=0x0944,
@@ -50,7 +55,13 @@ def get_capabilities():
     }
 
 
-def create_instance(c_instance):
+# The `c_instance` Live passes to the script. Only the parts this
+# script uses directly are declared; the framework uses more.
+class CInstance(typing.Protocol):
+    def song(self) -> Live.Song.Song: ...
+
+
+def create_instance(c_instance: CInstance) -> NK2Reshift:
     return NK2Reshift(c_instance=c_instance)
 
 
@@ -64,7 +75,7 @@ class Specification(ControlSurfaceSpecification):
     num_tracks = NUM_TRACKS
     num_scenes = NUM_SCENES
     create_mappings_function = create_mappings
-    component_map = {
+    component_map: typing.ClassVar[dict[str, typing.Any]] = {
         "Mixer": MixerComponent,
         "Transport": TransportComponent,
     }
@@ -89,7 +100,7 @@ class Specification(ControlSurfaceSpecification):
 
 def _create_specification(
     configuration: Configuration,
-) -> typing.Type[Specification]:
+) -> type[Specification]:
     class ConfiguredSpecification(Specification):
         pass
 
@@ -101,20 +112,24 @@ def _create_specification(
 
 
 class NK2Reshift(ControlSurface):
-    def __init__(self, *a, c_instance: typing.Any = None, **k):
+    def __init__(
+        self, *a: object, c_instance: CInstance | None = None, **k: object
+    ) -> None:
         assert c_instance
 
         # The configuration has to be known before the base class
         # creates the elements.
-        error: typing.Optional[str] = None
+        error: str | None = None
         try:
             self._configuration = load_configuration(
                 ConfigurationContext(song=c_instance.song())
             )
         except ConfigurationError as e:
             error = str(e)
-            logger.error(f"using the default configuration: {error}")
             self._configuration = Configuration()
+
+        if error is not None:
+            logger.error("using the default configuration: %s", error)
 
         super().__init__(
             *a,
@@ -132,30 +147,31 @@ class NK2Reshift(ControlSurface):
     #
     # We need the `Any` return type because otherwise the type checker
     # infers `None` as the only valid return type.
-    def _get_additional_dependencies(self) -> typing.Any:
-        deps: typing.Dict[str, typing.Any] = (
-            super()._get_additional_dependencies() or {}
-        )
+    def _get_additional_dependencies(self) -> typing.Any:  # noqa: ANN401
+        deps: dict[str, typing.Any] = super()._get_additional_dependencies() or {}
 
         deps["configuration"] = const(self._configuration)
 
         return deps
 
     @staticmethod
-    def _create_elements(specification: ControlSurfaceSpecification):
-        assert issubclass(typing.cast(type, specification), Specification)
-        configuration = typing.cast(Specification, specification).configuration
+    def _create_elements(specification: ControlSurfaceSpecification) -> Elements:
+        assert issubclass(typing.cast("type", specification), Specification)
+        configuration = typing.cast("Specification", specification).configuration
 
         # Element creation happens before the main dependency injector
         # is built, so we need to explicitly inject any necessary
         # dependencies for this stage.
         with inject(configuration=const(configuration)).everywhere():
-            return super(NK2Reshift, NK2Reshift)._create_elements(specification)
+            return typing.cast(
+                "Elements",
+                super(NK2Reshift, NK2Reshift)._create_elements(specification),
+            )
 
-    def setup(self):
+    def setup(self) -> None:
         super().setup()
-        logger.info(f"{self.__class__.__name__} setup complete")
+        logger.info("%s setup complete", self.__class__.__name__)
 
-    def on_identified(self, response_bytes):
+    def on_identified(self, response_bytes: tuple[int, ...]) -> None:
         super().on_identified(response_bytes)
         logger.info("identified nanoKONTROL2 device")

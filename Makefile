@@ -118,6 +118,6 @@ __ext__/System_MIDIRemoteScripts/%.py: | __ext__/pylingual/venv/bin/pylingual .m
 	@echo "Finished decompiling: $*.pyc"
 endif
 
-.make.poetry-install: pyproject.toml poetry.lock
+.make.poetry-install: pyproject.toml poetry.toml poetry.lock
 	poetry install
 	touch "$@"

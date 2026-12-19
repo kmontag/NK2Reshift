@@ -6,29 +6,37 @@ from ableton.v3.base import depends, task
 from ableton.v3.control_surface import ElementsBase
 from ableton.v3.control_surface.elements import ButtonElement
 
-from .colors import BlinkManager
-from .configuration import (
-    ButtonConfiguration,
-    Configuration,
-    EncoderConfiguration,
-)
 from .live import lazy_attribute
+
+if typing.TYPE_CHECKING:
+    from .colors import BlinkManager
+    from .configuration import (
+        ButtonConfiguration,
+        Configuration,
+        EncoderConfiguration,
+    )
 
 NUM_TRACKS = 8
 NUM_SCENES = 3
 
 
 class BlinkingButtonElement(ButtonElement):
-    def __init__(self, *a, **k):
+    # Passed through to the base class, whose parameters are typed.
+    def __init__(self, *a: typing.Any, **k: typing.Any) -> None:  # noqa: ANN401
         super().__init__(*a, **k)
 
         # Current blink value generator, if any.
-        self._value_generator: typing.Union[None, BlinkManager.ValueGenerator] = None
+        self._value_generator: BlinkManager.ValueGenerator | None = None
 
-        # Help the type checker.
-        self._tasks: task.TaskGroup
-
-    def send_value(self, value, force=False, channel=None, is_blinking=False):
+    def send_value(
+        self,
+        value: int,
+        # Positional to match the base class signature.
+        force: bool = False,  # noqa: FBT001, FBT002
+        channel: int | None = None,
+        *,
+        is_blinking: bool = False,
+    ) -> None:
         """
         :param bool is_blinking: whether this value is being sent as part of the blinking task.
         """
@@ -38,10 +46,10 @@ class BlinkingButtonElement(ButtonElement):
         if not is_blinking:
             self._stop_blinking()
 
-        return super().send_value(value, force, channel)
+        super().send_value(value, force, channel)
 
     # This gets invoked by `BlinkingColor` skin values.
-    def send_blink(self, ticks_per_toggle: int, blink_manager: BlinkManager):
+    def send_blink(self, ticks_per_toggle: int, blink_manager: BlinkManager) -> None:
         # Don't do anything if we're already blinking at this rate.
         if not (
             self._value_generator
@@ -49,14 +57,16 @@ class BlinkingButtonElement(ButtonElement):
         ):
             self._start_blinking(ticks_per_toggle, blink_manager)
 
-    def _start_blinking(self, ticks_per_toggle, blink_manager):
+    def _start_blinking(
+        self, ticks_per_toggle: int, blink_manager: BlinkManager
+    ) -> None:
         # Clean up the old blink state, if any.
         self._stop_blinking()
 
         self._value_generator = blink_manager.get_value_generator(ticks_per_toggle)
         self._blink_task.restart()
 
-    def _stop_blinking(self):
+    def _stop_blinking(self) -> None:
         if self._value_generator:
             self._value_generator.disconnect()
             self._value_generator = None
@@ -67,13 +77,14 @@ class BlinkingButtonElement(ButtonElement):
             self._blink_task.kill()
 
     @lazy_attribute
-    def _blink_task(self):
-        assert self._tasks
-        blink_task = self._tasks.add(task.loop(task.run(self._handle_blink_tick)))
+    def _blink_task(self) -> task.Task:
+        # Created lazily by the framework, which isn't typed.
+        tasks = typing.cast("task.TaskGroup", self._tasks)
+        blink_task = tasks.add(task.loop(task.run(self._handle_blink_tick)))
         blink_task.kill()
         return blink_task
 
-    def _handle_blink_tick(self):
+    def _handle_blink_tick(self) -> None:
         assert self._value_generator
         self._value_generator.on_tick()
 
@@ -110,16 +121,17 @@ ElementName = typing.Literal[
 
 def _get_matrix_args(
     # List of list of control configurations.
-    row_configurations: typing.List[typing.List[typing.Any]],
+    row_configurations: typing.Sequence[typing.Sequence[typing.Any]],
     # Attributes that should be mapped into a list of lists. Keys are
     # the matrix creation helper argument name, values are the name of
     # the attribute on individual control configurations.
-    variadic_attrs: typing.Dict[str, str],
+    variadic_attrs: dict[str, str],
     # Attributes provided as additional kwargs. These need to be the
     # same for all individual control configurations.
-    common_attrs: typing.List[str],
-) -> typing.Dict[str, typing.Any]:
-    assert len(row_configurations) > 0 and len(row_configurations[0]) > 0
+    common_attrs: list[str],
+) -> dict[str, typing.Any]:
+    assert len(row_configurations) > 0
+    assert len(row_configurations[0]) > 0
     example_control = row_configurations[0][0]
 
     common_attr_values = {}
@@ -146,8 +158,8 @@ def _get_matrix_args(
 
 
 def _get_encoder_matrix_args(
-    row_configurations: typing.List[typing.List[EncoderConfiguration]],
-) -> typing.Dict[str, typing.Any]:
+    row_configurations: typing.Sequence[typing.Sequence[EncoderConfiguration]],
+) -> dict[str, typing.Any]:
     return _get_matrix_args(
         row_configurations,
         dict(identifiers="identifier", channels="channel"),
@@ -156,8 +168,8 @@ def _get_encoder_matrix_args(
 
 
 def _get_button_matrix_args(
-    row_configurations: typing.List[typing.List[ButtonConfiguration]],
-) -> typing.Dict[str, typing.Any]:
+    row_configurations: typing.Sequence[typing.Sequence[ButtonConfiguration]],
+) -> dict[str, typing.Any]:
     return _get_matrix_args(
         row_configurations,
         dict(identifiers="identifier", channels="channel"),
@@ -168,8 +180,12 @@ def _get_button_matrix_args(
 class Elements(ElementsBase):
     @depends(configuration=None)
     def __init__(
-        self, *a, configuration: typing.Union[None, Configuration] = None, **k
-    ):
+        self,
+        # Passed through to the base class, whose parameters are typed.
+        *a: typing.Any,  # noqa: ANN401
+        configuration: Configuration | None = None,
+        **k: typing.Any,  # noqa: ANN401
+    ) -> None:
         super().__init__(*a, **k)
 
         assert configuration
@@ -184,12 +200,19 @@ class Elements(ElementsBase):
     # The base class' button helpers don't allow for providing
     # an alternate button factory via arguments; we need to reimplement them with
     # our own button-create method.
-    def add_button(self, identifier, name, **k):
+    def add_button(self, identifier: int, name: str, **k: object) -> None:
         attr_name = self._create_attribute_name(name)
         k["channel"] = k.get("channel", self._global_channel)
         setattr(self, attr_name, self._create_button(identifier, name, **k))
 
-    def add_button_matrix(self, identifiers, base_name, channels=None, *a, **k):
+    def add_button_matrix(
+        self,
+        identifiers: typing.Sequence[typing.Sequence[int]],
+        base_name: str,
+        channels: typing.Sequence[typing.Sequence[int]] | int | None = None,
+        *a: object,
+        **k: object,
+    ) -> None:
         (self.add_matrix)(
             identifiers,
             base_name,
@@ -199,7 +222,9 @@ class Elements(ElementsBase):
             **k,
         )
 
-    def _create_button(self, identifier, name, **k):
+    def _create_button(
+        self, identifier: int, name: str, **k: object
+    ) -> BlinkingButtonElement:
         return BlinkingButtonElement(identifier, name=name, **k)
 
     # Create the element with the given name. This is the only place

@@ -13,9 +13,13 @@ package-mode = false
 python = ">=3.12"
 
 [tool.poetry.group.dev.dependencies]
+# Type stubs for the `Live` module. Releases track Live versions.
+ableton-live-stubs = "12.3.6.post8"
 decompyle3 = "~3.9.0"
-pyright = "1.1.345"
-ruff = "0.1.13"
+# The nodejs extra installs Node.js as a wheel, so pyright doesn't need
+# a system Node.js or its own download.
+pyright = { version = "1.1.414", extras = ["nodejs"] }
+ruff = "0.17.8"
 
 # Packages available at runtime in Live.
 decorator = "5.1.0"
@@ -45,15 +49,34 @@ target-version = "py311"
 extend-exclude = ["__ext__"]
 
 [tool.ruff.lint]
-# - ARG: unused arguments
-# - B: flake8-bugbear
-# - E: pycodestyle errors
-# - I: import sorting
-# - W: pycodestyle warnings
-extend-select = ["ARG", "B", "E", "I", "W"]
-# Turn off strict max line length; B950 allows for exceeding the max
-# line length in some cases.
-extend-ignore = ["E501"]
+# Enable every rule, except those that conflict with the formatter or
+# with how this project is written. New rules from a ruff update apply
+# once the pinned version is bumped.
+select = ["ALL"]
+ignore = [
+  # `dict(...)` keyword syntax matches the layer definitions it
+  # produces in the mappings.
+  "C408",
+  # Conflicts with the formatter.
+  "COM812",
+  # No per-file copyright notices; see LICENSE.
+  "CPY001",
+  # Code is documented with comments rather than docstrings.
+  "D",
+  # Line length is left to the formatter.
+  "E501",
+  # Comments contain configuration examples, which look like code.
+  "ERA001",
+  # Exception messages are written at the raise site.
+  "EM",
+  "TRY003",
+  # Asserts are used for type narrowing.
+  "S101",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The package name is chosen by users when installing the script.
+"__init__.py" = ["N999"]
 
 [tool.ruff.lint.isort]
 # Explicitly specify Live as a standard library to avoid potential

@@ -1,7 +1,14 @@
+from __future__ import annotations
+
 import typing
 
 from ableton.v3.control_surface.controls import MappedControl
 from ableton.v3.live import liveobj_valid
+
+if typing.TYPE_CHECKING:
+    import Live
+
+    from ableton.v3.control_surface import InputControlElement
 
 # Value of Live's volume parameters at 0 dB. Checked against
 # `str_for_value` on a track and the master track in Live 12.4.17.
@@ -33,52 +40,56 @@ class ScaledMappedControl(MappedControl):
     """
 
     class State(MappedControl.State):
-        def __init__(self, *a, **k):
-            self._max_parameter_value: typing.Optional[float] = None
-            self._last_target: typing.Optional[float] = None
-            self._last_set_value: typing.Optional[float] = None
+        def __init__(self, *a: object, **k: object) -> None:
+            self._max_parameter_value: float | None = None
+            self._last_target: float | None = None
+            self._last_set_value: float | None = None
             self._is_picked_up = False
             super().__init__(*a, **k)
 
         @property
-        def max_parameter_value(self) -> typing.Optional[float]:
+        def max_parameter_value(self) -> float | None:
             return self._max_parameter_value
 
         @max_parameter_value.setter
-        def max_parameter_value(self, value: typing.Optional[float]):
+        def max_parameter_value(self, value: float | None) -> None:
             self._max_parameter_value = value
             self._reset_pickup()
             self._update_direct_connection()
             self._update_value_slot()
 
         @property
-        def mapped_parameter(self) -> typing.Any:
-            return MappedControl.State.mapped_parameter.fget(self)  # type: ignore
+        def mapped_parameter(self) -> Live.DeviceParameter.DeviceParameter | None:
+            return MappedControl.State.mapped_parameter.fget(self)  # pyright: ignore[reportOptionalCall]
 
         @mapped_parameter.setter
-        def mapped_parameter(self, direct_mapping: typing.Any):
+        def mapped_parameter(
+            self, direct_mapping: Live.DeviceParameter.DeviceParameter | None
+        ) -> None:
             if direct_mapping != self.mapped_parameter:
                 self._reset_pickup()
-            MappedControl.State.mapped_parameter.fset(self, direct_mapping)  # type: ignore
+            MappedControl.State.mapped_parameter.fset(self, direct_mapping)  # pyright: ignore[reportOptionalCall]
 
-        def set_control_element(self, control_element: typing.Any):
+        def set_control_element(
+            self, control_element: InputControlElement | None
+        ) -> None:
             self._reset_pickup()
             super().set_control_element(control_element)
 
-        def _update_direct_connection(self):
+        def _update_direct_connection(self) -> None:
             if self._max_parameter_value is None:
                 super()._update_direct_connection()
             elif self._control_element:
                 self._control_element.release_parameter()
 
-        def _update_value_slot(self):
+        def _update_value_slot(self) -> None:
             if self._max_parameter_value is None:
                 super()._update_value_slot()
             else:
                 assert self._value_slot
                 self._value_slot.subject = self._control_element
 
-        def _on_value(self, value: int, *a, **k):
+        def _on_value(self, value: int, *a: object, **k: object) -> None:
             if self._max_parameter_value is None:
                 super()._on_value(value, *a, **k)
                 return
@@ -86,7 +97,8 @@ class ScaledMappedControl(MappedControl):
             parameter = self.mapped_parameter
             control_element = self._control_element
             if (
-                not liveobj_valid(parameter)
+                parameter is None
+                or not liveobj_valid(parameter)
                 or not parameter.is_enabled
                 or control_element is None
             ):
@@ -120,7 +132,7 @@ class ScaledMappedControl(MappedControl):
                 parameter.value = target
                 self._last_set_value = parameter.value
 
-        def _reset_pickup(self):
+        def _reset_pickup(self) -> None:
             self._last_target = None
             self._last_set_value = None
             self._is_picked_up = False
