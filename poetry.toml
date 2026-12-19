@@ -1,0 +1,4 @@
+[virtualenvs]
+# Create the environment in .venv/, where pyright is configured to find
+# it, rather than in Poetry's cache directory.
+in-project = true
