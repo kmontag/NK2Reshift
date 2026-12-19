@@ -13,7 +13,29 @@
 #       track_right_button=cc_button(51),
 #       # ...
 #   )
+#
+# Alternatively, export a function named `get_configuration`, which
+# receives a `ConfigurationContext` and returns a `Configuration`. It's
+# called whenever the control surface is created, i.e. at startup and
+# whenever a Set is loaded, so it can return a different configuration
+# per Set:
+#
+#   # user.py
+#   from .configuration import Configuration, ConfigurationContext
+#
+#   def get_configuration(context: ConfigurationContext) -> Configuration:
+#       if any(track.name == "Synths" for track in context.song.tracks):
+#           return Configuration(initial_mode="ctrl")
+#       return Configuration()
+#
+# If `user.py` can't be loaded or doesn't provide a valid
+# configuration, the default configuration is used, and the error is
+# written to Live's log.
+import dataclasses
+import importlib
 import Live
+import logging
+import traceback
 import typing
 
 from ableton.v3.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, MIDI_PB_TYPE
@@ -21,6 +43,8 @@ from ableton.v3.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, MIDI_PB_TYP
 if typing.TYPE_CHECKING:
     # Type-only, since `elements` imports this module.
     from .elements import ElementName
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CHANNEL = 0
 MAP_MODES = Live.MidiMap.MapMode
@@ -64,6 +88,20 @@ def pb_encoder(channel=DEFAULT_CHANNEL):
         channel=channel,
         map_mode=MAP_MODES.absolute,
     )
+
+
+# A dataclass rather than a NamedTuple, so fields can only be accessed
+# by name, and adding fields can't break unpacking or indexing in
+# `user.py`.
+@dataclasses.dataclass(frozen=True)
+class ConfigurationContext:
+    """
+    Passed to `get_configuration` in `user.py`. More fields may be added
+    in the future.
+    """
+
+    # The current Live Set, i.e. a `Live.Song.Song`.
+    song: typing.Any
 
 
 ModeName = typing.Literal["default", "shift", "alt", "ctrl"]
@@ -202,3 +240,85 @@ class NanoKontrol2ShiftConfiguration(Configuration):
 
     sliders = [cc_encoder(i) for i in range(8)]
     knobs = [cc_encoder(8 + i) for i in range(8)]
+
+
+class ConfigurationError(Exception):
+    pass
+
+
+# Check the parts of a configuration that the type checker would catch,
+# since `user.py` usually isn't type-checked. Raises `ConfigurationError`
+# if the configuration is invalid.
+def validate_configuration(configuration: Configuration) -> None:
+    # Imported here, since `elements` imports this module.
+    from .elements import ElementName
+
+    unknown_modes = set(configuration.override_elements) - set(
+        typing.get_args(ModeName)
+    )
+    if unknown_modes:
+        raise ConfigurationError(f"Unknown modes in override_elements: {unknown_modes}")
+
+    unknown_elements = {
+        name
+        for overrides in configuration.override_elements.values()
+        for element, _, _ in overrides
+        for name in ((element,) if isinstance(element, str) else element)
+    } - set(typing.get_args(ElementName))
+    if unknown_elements:
+        raise ConfigurationError(
+            f"Unknown elements in override_elements: {unknown_elements}"
+        )
+
+
+# Get the configuration from `user.py`, or the default configuration if
+# there's no `user.py`. Raises `ConfigurationError` if `user.py` can't
+# be used.
+def load_configuration(context: ConfigurationContext) -> Configuration:
+    # Imported here rather than at the top, since `user.py` imports
+    # this module.
+    user_module_name = f"{__package__}.user"
+    try:
+        user_module = importlib.import_module(user_module_name)
+    except ModuleNotFoundError as e:
+        if e.name != user_module_name:
+            raise ConfigurationError(
+                f"user.py could not be loaded:\n{traceback.format_exc()}"
+            ) from None
+        logger.info("loaded default configuration")
+        return Configuration()
+    except Exception:
+        raise ConfigurationError(
+            f"user.py could not be loaded:\n{traceback.format_exc()}"
+        ) from None
+
+    has_configuration = hasattr(user_module, "configuration")
+    has_get_configuration = hasattr(user_module, "get_configuration")
+    if has_configuration and has_get_configuration:
+        raise ConfigurationError(
+            "user.py exports both `configuration` and `get_configuration`"
+        )
+
+    configuration: typing.Any
+    if has_get_configuration:
+        try:
+            configuration = user_module.get_configuration(context)
+        except Exception:
+            raise ConfigurationError(
+                f"get_configuration in user.py raised an error:\n{traceback.format_exc()}"
+            ) from None
+    elif has_configuration:
+        configuration = user_module.configuration
+    else:
+        raise ConfigurationError(
+            "user.py exports neither `configuration` nor `get_configuration`"
+        )
+
+    if not isinstance(configuration, Configuration):
+        raise ConfigurationError(
+            f"user.py provided a {type(configuration).__name__} instead of a Configuration"
+        )
+    validate_configuration(configuration)
+
+    logger.info("loaded local configuration")
+    return configuration
