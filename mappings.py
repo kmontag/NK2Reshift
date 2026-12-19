@@ -2,9 +2,10 @@ import typing
 
 from ableton.v3.base import depends
 from ableton.v3.control_surface import ControlSurface
+from ableton.v3.control_surface.elements import ButtonMatrixElement
 from ableton.v3.control_surface.mode import CallFunctionMode
 
-from .configuration import Configuration
+from .configuration import Configuration, ModeName, OverrideElement
 from .elements import NUM_TRACKS
 
 SHIFT_BUTTON = "stop_button"
@@ -19,18 +20,19 @@ def create_mappings(
     assert configuration
     mappings = {}
 
-    # Session navigation is always active.
-    mappings["Session_Navigation"] = dict(
-        up_button="rewind_button",
-        down_button="fast_forward_button",
-        left_button="track_left_button",
-        right_button="track_right_button",
-    )
-
-    mappings["Mixer"] = dict(
-        # Sliders always control track volume.
-        volume_controls="sliders",
-    )
+    # Layers shared by all modes. These are bound per-mode rather than
+    # globally so that the configuration can override them.
+    def common_layers():
+        return [
+            dict(
+                component="Session_Navigation",
+                up_button="rewind_button",
+                down_button="fast_forward_button",
+                left_button="track_left_button",
+                right_button="track_right_button",
+            ),
+            dict(component="Mixer", volume_controls="sliders"),
+        ]
 
     # The common setup shared by default, shift, and alt modes.
     #
@@ -55,6 +57,56 @@ def create_mappings(
 
         return CallFunctionMode(on_enter_fn=on_enter)
 
+    unknown_modes = set(configuration.override_elements) - set(
+        typing.get_args(ModeName)
+    )
+    if unknown_modes:
+        raise ValueError(f"Unknown modes in override_elements: {unknown_modes}")
+
+    # Resolve an override's element to the name of an attribute on the
+    # elements container. A tuple of names is combined into a single-row
+    # matrix, created once and shared across modes.
+    def element_name(element: OverrideElement) -> str:
+        if isinstance(element, str):
+            return element
+
+        elements = control_surface.elements
+        name = "_and_".join(element)
+        if not hasattr(elements, name):
+            controls: typing.List[typing.Any] = []
+            for part in element:
+                control = getattr(elements, part, None)
+                if control is None:
+                    raise ValueError(f"Unknown element in override_elements: {part}")
+                if isinstance(control, ButtonMatrixElement):
+                    controls.extend(c for row in control._orig_buttons for c in row)
+                else:
+                    controls.append(control)
+            setattr(
+                elements,
+                name,
+                ButtonMatrixElement(name=name, rows=[controls], is_private=True),
+            )
+        return name
+
+    # Build the full layer list for a mode: the common layers, the
+    # mode's own layers, and the configured overrides. Bindings for
+    # overridden attributes are removed from the other layers.
+    def mode_layers(mode_name: ModeName, layers: typing.List[typing.Any]):
+        layers = [*common_layers(), *layers]
+        overrides = configuration.override_elements.get(mode_name, [])
+        for _, component, attribute in overrides:
+            for layer in layers:
+                if isinstance(layer, dict) and layer.get("component") == component:
+                    layer.pop(attribute, None)
+        return [
+            *layers,
+            *(
+                {"component": component, attribute: element_name(element)}
+                for element, component, attribute in overrides
+            ),
+        ]
+
     mappings["Modes"] = dict(
         initial=set_selected_mode_mode(configuration.initial_mode),
         # Use wrapper modes to get a different button color when DEFAULT is active.
@@ -62,93 +114,105 @@ def create_mappings(
         alt_from_default_button=ALT_BUTTON,
         ctrl_from_default_button=CTRL_BUTTON,
         default=dict(
-            modes=[
-                dict(
-                    component="Session",
-                    clip_launch_buttons="mixer_buttons",
-                ),
-                sends_mode(),
-            ]
+            modes=mode_layers(
+                "default",
+                [
+                    dict(
+                        component="Session",
+                        clip_launch_buttons="mixer_buttons",
+                    ),
+                    sends_mode(),
+                ],
+            ),
         ),
         shift_from_default=set_selected_mode_mode("shift"),
         alt_from_default=set_selected_mode_mode("alt"),
         ctrl_from_default=set_selected_mode_mode("ctrl"),
         shift=dict(
-            modes=[
-                dict(
-                    component="Mixer",
-                    solo_buttons="solo_buttons",
-                    mute_buttons="mute_buttons",
-                    arm_buttons="arm_buttons",
-                ),
-                dict(
-                    component="Modes",
-                    default_button=SHIFT_BUTTON,
-                    alt_button=ALT_BUTTON,
-                    ctrl_button=CTRL_BUTTON,
-                ),
-                sends_mode(),
-            ]
+            modes=mode_layers(
+                "shift",
+                [
+                    dict(
+                        component="Mixer",
+                        solo_buttons="solo_buttons",
+                        mute_buttons="mute_buttons",
+                        arm_buttons="arm_buttons",
+                    ),
+                    dict(
+                        component="Modes",
+                        default_button=SHIFT_BUTTON,
+                        alt_button=ALT_BUTTON,
+                        ctrl_button=CTRL_BUTTON,
+                    ),
+                    sends_mode(),
+                ],
+            ),
         ),
         alt=dict(
-            modes=[
-                dict(
-                    component="Session",
-                    stop_track_clip_buttons="arm_buttons",
-                ),
-                dict(
-                    component="Mixer",
-                    reset_send_buttons="solo_buttons",
-                    track_select_buttons="mute_buttons",
-                ),
-                dict(
-                    component="Modes",
-                    shift_button=SHIFT_BUTTON,
-                    default_button=ALT_BUTTON,
-                    ctrl_button=CTRL_BUTTON,
-                ),
-                sends_mode(),
-            ]
+            modes=mode_layers(
+                "alt",
+                [
+                    dict(
+                        component="Session",
+                        stop_track_clip_buttons="arm_buttons",
+                    ),
+                    dict(
+                        component="Mixer",
+                        reset_send_buttons="solo_buttons",
+                        track_select_buttons="mute_buttons",
+                    ),
+                    dict(
+                        component="Modes",
+                        shift_button=SHIFT_BUTTON,
+                        default_button=ALT_BUTTON,
+                        ctrl_button=CTRL_BUTTON,
+                    ),
+                    sends_mode(),
+                ],
+            ),
         ),
         ctrl=dict(
-            modes=[
-                dict(
-                    component="Device",
-                    parameter_controls="knobs",
-                    device_lock_button="marker_set_button",
-                    device_on_off_button="cycle_button",
-                ),
-                dict(
-                    component="Device_Navigation",
-                    prev_button="marker_left_button",
-                    next_button="marker_right_button",
-                ),
-                dict(component="Mixer", clip_view_buttons="solo_buttons"),
-                dict(
-                    component="Transport",
-                    stop_button=f"mixer_buttons_raw[{2 * NUM_TRACKS}]",
-                    play_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 1}]",
-                    clip_trigger_quantization_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 3}]",
-                    tempo_down_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 4}]",
-                    tempo_up_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 5}]",
-                    metronome_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 6}]",
-                ),
-                dict(
-                    component="Recording",
-                    arrangement_record_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 2}]",
-                ),
-                dict(
-                    component="Session",
-                    scene_launch_buttons="scene_launch_buttons",
-                    stop_all_clips_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 7}]",
-                ),
-                dict(
-                    component="Modes",
-                    shift_button=SHIFT_BUTTON,
-                    alt_button=ALT_BUTTON,
-                    default_button=CTRL_BUTTON,
-                ),
-            ]
+            modes=mode_layers(
+                "ctrl",
+                [
+                    dict(
+                        component="Device",
+                        parameter_controls="knobs",
+                        device_lock_button="marker_set_button",
+                        device_on_off_button="cycle_button",
+                    ),
+                    dict(
+                        component="Device_Navigation",
+                        prev_button="marker_left_button",
+                        next_button="marker_right_button",
+                    ),
+                    dict(component="Mixer", clip_view_buttons="solo_buttons"),
+                    dict(
+                        component="Transport",
+                        stop_button=f"mixer_buttons_raw[{2 * NUM_TRACKS}]",
+                        play_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 1}]",
+                        clip_trigger_quantization_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 3}]",
+                        tempo_down_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 4}]",
+                        tempo_up_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 5}]",
+                        metronome_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 6}]",
+                    ),
+                    dict(
+                        component="Recording",
+                        arrangement_record_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 2}]",
+                    ),
+                    dict(
+                        component="Session",
+                        scene_launch_buttons="scene_launch_buttons",
+                        stop_all_clips_button=f"mixer_buttons_raw[{2 * NUM_TRACKS + 7}]",
+                    ),
+                    dict(
+                        component="Modes",
+                        shift_button=SHIFT_BUTTON,
+                        alt_button=ALT_BUTTON,
+                        default_button=CTRL_BUTTON,
+                    ),
+                ],
+            ),
         ),
     )
 
