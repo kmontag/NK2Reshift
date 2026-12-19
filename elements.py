@@ -21,24 +21,22 @@ NUM_SCENES = 3
 
 
 class BlinkingButtonElement(ButtonElement):
-    def __init__(self, *a: typing.Any, **k: typing.Any) -> None:
+    # Passed through to the base class, whose parameters are typed.
+    def __init__(self, *a: typing.Any, **k: typing.Any) -> None:  # noqa: ANN401
         super().__init__(*a, **k)
 
         # Current blink value generator, if any.
         self._value_generator: BlinkManager.ValueGenerator | None = None
 
-        # Help the type checker.
-        self._tasks: task.TaskGroup
-
     def send_value(
         self,
-        value: typing.Any,
+        value: int,
         # Positional to match the base class signature.
         force: bool = False,  # noqa: FBT001, FBT002
         channel: int | None = None,
         *,
         is_blinking: bool = False,
-    ) -> typing.Any:
+    ) -> None:
         """
         :param bool is_blinking: whether this value is being sent as part of the blinking task.
         """
@@ -48,7 +46,7 @@ class BlinkingButtonElement(ButtonElement):
         if not is_blinking:
             self._stop_blinking()
 
-        return super().send_value(value, force, channel)
+        super().send_value(value, force, channel)
 
     # This gets invoked by `BlinkingColor` skin values.
     def send_blink(self, ticks_per_toggle: int, blink_manager: BlinkManager) -> None:
@@ -80,8 +78,9 @@ class BlinkingButtonElement(ButtonElement):
 
     @lazy_attribute
     def _blink_task(self) -> task.Task:
-        assert self._tasks
-        blink_task = self._tasks.add(task.loop(task.run(self._handle_blink_tick)))
+        # Created lazily by the framework, which isn't typed.
+        tasks = typing.cast("task.TaskGroup", self._tasks)
+        blink_task = tasks.add(task.loop(task.run(self._handle_blink_tick)))
         blink_task.kill()
         return blink_task
 
@@ -182,9 +181,10 @@ class Elements(ElementsBase):
     @depends(configuration=None)
     def __init__(
         self,
-        *a: typing.Any,
+        # Passed through to the base class, whose parameters are typed.
+        *a: typing.Any,  # noqa: ANN401
         configuration: Configuration | None = None,
-        **k: typing.Any,
+        **k: typing.Any,  # noqa: ANN401
     ) -> None:
         super().__init__(*a, **k)
 
@@ -200,18 +200,18 @@ class Elements(ElementsBase):
     # The base class' button helpers don't allow for providing
     # an alternate button factory via arguments; we need to reimplement them with
     # our own button-create method.
-    def add_button(self, identifier: int, name: str, **k: typing.Any) -> None:
+    def add_button(self, identifier: int, name: str, **k: object) -> None:
         attr_name = self._create_attribute_name(name)
         k["channel"] = k.get("channel", self._global_channel)
         setattr(self, attr_name, self._create_button(identifier, name, **k))
 
     def add_button_matrix(
         self,
-        identifiers: typing.Any,
+        identifiers: typing.Sequence[typing.Sequence[int]],
         base_name: str,
-        channels: typing.Any = None,
-        *a: typing.Any,
-        **k: typing.Any,
+        channels: typing.Sequence[typing.Sequence[int]] | int | None = None,
+        *a: object,
+        **k: object,
     ) -> None:
         (self.add_matrix)(
             identifiers,
@@ -223,7 +223,7 @@ class Elements(ElementsBase):
         )
 
     def _create_button(
-        self, identifier: int, name: str, **k: typing.Any
+        self, identifier: int, name: str, **k: object
     ) -> BlinkingButtonElement:
         return BlinkingButtonElement(identifier, name=name, **k)
 

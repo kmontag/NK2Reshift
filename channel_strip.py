@@ -39,9 +39,9 @@ class ChannelStripComponent(ChannelStripComponentBase):
     @depends(configuration=None)
     def __init__(
         self,
-        *a: typing.Any,
+        *a: object,
         configuration: Configuration | None = None,
-        **k: typing.Any,
+        **k: object,
     ) -> None:
         super().__init__(*a, **k)
 
@@ -70,7 +70,7 @@ class ChannelStripComponent(ChannelStripComponentBase):
         self.__on_track_select_button_is_held_value.subject = self.track_select_button
 
     @clip_view_button.pressed
-    def clip_view_button(self, _: typing.Any) -> None:  # pyright: ignore[reportRedeclaration]
+    def clip_view_button(self, _: ButtonControl.State) -> None:  # pyright: ignore[reportRedeclaration]
         assert self.song
         if liveobj_changed(self.song.view.selected_track, self._track):
             self.song.view.selected_track = self._track
@@ -79,11 +79,11 @@ class ChannelStripComponent(ChannelStripComponentBase):
         self._select_first_device()
 
     @clip_view_button.released
-    def clip_view_button(self, _: typing.Any) -> None:
+    def clip_view_button(self, _: ButtonControl.State) -> None:
         self._show_device_view()
 
     @reset_send_button.pressed
-    def reset_send_button(self, _: typing.Any) -> None:
+    def reset_send_button(self, _: ButtonControl.State) -> None:
         # Help out the type checker. In practice this should actually
         # be our own custom MixerComponent, but it doesn't really
         # matter.

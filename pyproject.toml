@@ -54,9 +54,6 @@ extend-exclude = ["__ext__"]
 # once the pinned version is bumped.
 select = ["ALL"]
 ignore = [
-  # Typing `Any` is unavoidable when working with the untyped Live
-  # framework.
-  "ANN401",
   # `dict(...)` keyword syntax matches the layer definitions it
   # produces in the mappings.
   "C408",

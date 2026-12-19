@@ -31,6 +31,8 @@
 # If `user.py` can't be loaded or doesn't provide a valid
 # configuration, the default configuration is used, and the error is
 # written to Live's log.
+from __future__ import annotations
+
 import collections.abc
 import dataclasses
 import importlib
@@ -107,7 +109,7 @@ class ConfigurationContext:
     """
 
     # The current Live Set, i.e. a `Live.Song.Song`.
-    song: typing.Any
+    song: Live.Song.Song
 
 
 ModeName = typing.Literal["default", "shift", "alt", "ctrl"]
@@ -234,7 +236,7 @@ class Configuration(typing.NamedTuple):
 # fields overridden in a NamedTuple subclass shadow the values passed
 # to the constructor. It keeps its class-style name so existing
 # `user.py` files keep working.
-def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:  # noqa: N802
+def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:  # noqa: N802, ANN401
     return Configuration(
         track_left_button=cc_button(40),
         track_right_button=cc_button(41),
@@ -322,7 +324,7 @@ def load_configuration(context: ConfigurationContext) -> Configuration:
             "user.py exports both `configuration` and `get_configuration`"
         )
 
-    configuration: typing.Any
+    configuration: object
     if has_get_configuration:
         try:
             configuration = user_module.get_configuration(context)

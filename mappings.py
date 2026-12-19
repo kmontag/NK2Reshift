@@ -3,10 +3,10 @@ import typing
 from ableton.v3.base import depends
 from ableton.v3.control_surface import ControlSurface
 from ableton.v3.control_surface.elements import ButtonMatrixElement
-from ableton.v3.control_surface.mode import CallFunctionMode
+from ableton.v3.control_surface.mode import CallFunctionMode, ModesComponent
 
 from .configuration import Configuration, ModeName, OverrideElement
-from .elements import NUM_TRACKS
+from .elements import NUM_TRACKS, Elements
 
 SHIFT_BUTTON = "stop_button"
 ALT_BUTTON = "play_button"
@@ -14,7 +14,7 @@ CTRL_BUTTON = "record_button"
 
 
 # A layer specification, i.e. a component name and its bindings.
-Layer = dict[str, typing.Any]
+Layer = dict[str, str]
 
 
 # Layers shared by all modes. These are bound per-mode rather than
@@ -48,7 +48,7 @@ def _sends_mode() -> Layer:
 # Resolve an override's element to the name of an attribute on the
 # elements container. A sequence of names is combined into a single-row
 # matrix, created once and shared across modes.
-def _element_name(elements: typing.Any, element: OverrideElement) -> str:
+def _element_name(elements: Elements, element: OverrideElement) -> str:
     if isinstance(element, str):
         return element
 
@@ -79,10 +79,10 @@ def _element_name(elements: typing.Any, element: OverrideElement) -> str:
 # attributes are removed from the other layers.
 def _mode_layers(
     configuration: Configuration,
-    elements: typing.Any,
+    elements: Elements,
     mode_name: ModeName,
-    layers: list[typing.Any],
-) -> list[typing.Any]:
+    layers: list[Layer],
+) -> list[Layer]:
     layers = [*_common_layers(), *layers]
     overrides = configuration.override_elements.get(mode_name, [])
     for _, component, attribute in overrides:
@@ -105,8 +105,9 @@ def create_mappings(
     assert configuration
     mappings: dict[str, typing.Any] = {}
 
-    def mode_layers(mode_name: ModeName, layers: list[typing.Any]) -> list[typing.Any]:
-        return _mode_layers(configuration, control_surface.elements, mode_name, layers)
+    def mode_layers(mode_name: ModeName, layers: list[Layer]) -> list[Layer]:
+        elements = typing.cast("Elements", control_surface.elements)
+        return _mode_layers(configuration, elements, mode_name, layers)
 
     # A mode that just selects another mode. We use this to get a
     # different button color when selecting e.g. SHIFT mode from
@@ -115,7 +116,10 @@ def create_mappings(
     # only the back-to-DEFAULT button is lit.
     def set_selected_mode_mode(target_mode_name: str) -> CallFunctionMode:
         def on_enter() -> None:
-            control_surface.component_map["Modes"].selected_mode = target_mode_name
+            component_map = control_surface.component_map
+            assert component_map is not None
+            modes = typing.cast("ModesComponent", component_map["Modes"])
+            modes.selected_mode = target_mode_name
 
         return CallFunctionMode(on_enter_fn=on_enter)
 

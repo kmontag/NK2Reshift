@@ -5,6 +5,9 @@ import typing
 from ableton.v3.control_surface.colors import BasicColors
 from ableton.v3.control_surface.elements import Color
 
+if typing.TYPE_CHECKING:
+    from .elements import BlinkingButtonElement
+
 
 # Keeps track of the current position within a cycle of some number of
 # ticks, and provides objects to generate on/off LED values which are
@@ -101,7 +104,7 @@ class BlinkManager:
 # send blinking effects.
 class BlinkingColor(Color):
     def __init__(
-        self, ticks: int, blink_manager: BlinkManager, *a: typing.Any, **k: typing.Any
+        self, ticks: int, blink_manager: BlinkManager, *a: object, **k: object
     ) -> None:
         """
         :param int ticks: the number of task ticks (one per 100ms) comprising a single ON
@@ -118,7 +121,7 @@ class BlinkingColor(Color):
     def ticks(self) -> int:
         return self._ticks
 
-    def draw(self, interface: typing.Any) -> None:
+    def draw(self, interface: BlinkingButtonElement) -> None:
         # Any button to which this color is assigned must implement
         # our custom `BlinkingButtonElement` interface.
         interface.send_blink(self.ticks, self._blink_manager)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import typing
 
@@ -31,6 +33,9 @@ from .mappings import create_mappings
 from .mixer import MixerComponent
 from .transport import TransportComponent
 
+if typing.TYPE_CHECKING:
+    import Live
+
 logger = logging.getLogger(__name__)
 
 
@@ -50,7 +55,13 @@ def get_capabilities() -> dict[str, typing.Any]:
     }
 
 
-def create_instance(c_instance: typing.Any) -> "NK2Reshift":
+# The `c_instance` Live passes to the script. Only the parts this
+# script uses directly are declared; the framework uses more.
+class CInstance(typing.Protocol):
+    def song(self) -> Live.Song.Song: ...
+
+
+def create_instance(c_instance: CInstance) -> NK2Reshift:
     return NK2Reshift(c_instance=c_instance)
 
 
@@ -102,7 +113,7 @@ def _create_specification(
 
 class NK2Reshift(ControlSurface):
     def __init__(
-        self, *a: typing.Any, c_instance: typing.Any = None, **k: typing.Any
+        self, *a: object, c_instance: CInstance | None = None, **k: object
     ) -> None:
         assert c_instance
 
@@ -136,7 +147,7 @@ class NK2Reshift(ControlSurface):
     #
     # We need the `Any` return type because otherwise the type checker
     # infers `None` as the only valid return type.
-    def _get_additional_dependencies(self) -> typing.Any:
+    def _get_additional_dependencies(self) -> typing.Any:  # noqa: ANN401
         deps: dict[str, typing.Any] = super()._get_additional_dependencies() or {}
 
         deps["configuration"] = const(self._configuration)
@@ -144,7 +155,7 @@ class NK2Reshift(ControlSurface):
         return deps
 
     @staticmethod
-    def _create_elements(specification: ControlSurfaceSpecification) -> typing.Any:
+    def _create_elements(specification: ControlSurfaceSpecification) -> Elements:
         assert issubclass(typing.cast("type", specification), Specification)
         configuration = typing.cast("Specification", specification).configuration
 
@@ -152,12 +163,15 @@ class NK2Reshift(ControlSurface):
         # is built, so we need to explicitly inject any necessary
         # dependencies for this stage.
         with inject(configuration=const(configuration)).everywhere():
-            return super(NK2Reshift, NK2Reshift)._create_elements(specification)
+            return typing.cast(
+                "Elements",
+                super(NK2Reshift, NK2Reshift)._create_elements(specification),
+            )
 
     def setup(self) -> None:
         super().setup()
         logger.info("%s setup complete", self.__class__.__name__)
 
-    def on_identified(self, response_bytes: typing.Any) -> None:
+    def on_identified(self, response_bytes: tuple[int, ...]) -> None:
         super().on_identified(response_bytes)
         logger.info("identified nanoKONTROL2 device")
