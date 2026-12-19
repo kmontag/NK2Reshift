@@ -82,6 +82,89 @@ class BlinkingButtonElement(ButtonElement):
             self.send_value(value, is_blinking=True)
 
 
+# Names of all elements, in creation order. `Elements` creates exactly
+# these, and `_add_element` must handle every name, so this type is
+# the full list of names that the mappings and `override_elements` can
+# refer to. A submatrix must come after the matrix it's taken from.
+ElementName = typing.Literal[
+    "track_left_button",
+    "track_right_button",
+    "cycle_button",
+    "marker_set_button",
+    "marker_left_button",
+    "marker_right_button",
+    "rewind_button",
+    "fast_forward_button",
+    "stop_button",
+    "play_button",
+    "record_button",
+    "mixer_buttons",
+    "sliders",
+    "knobs",
+    "solo_buttons",
+    "mute_buttons",
+    "arm_buttons",
+    "scene_launch_buttons",
+]
+
+
+def _get_matrix_args(
+    # List of list of control configurations.
+    row_configurations: typing.List[typing.List[typing.Any]],
+    # Attributes that should be mapped into a list of lists. Keys are
+    # the matrix creation helper argument name, values are the name of
+    # the attribute on individual control configurations.
+    variadic_attrs: typing.Dict[str, str],
+    # Attributes provided as additional kwargs. These need to be the
+    # same for all individual control configurations.
+    common_attrs: typing.List[str],
+) -> typing.Dict[str, typing.Any]:
+    assert len(row_configurations) > 0 and len(row_configurations[0]) > 0
+    example_control = row_configurations[0][0]
+
+    common_attr_values = {}
+    for common_attr in common_attrs:
+        common_attr_values[common_attr] = getattr(example_control, common_attr)
+
+    for row_configuration in row_configurations:
+        assert len(row_configuration) is NUM_TRACKS
+        for control_configuration in row_configuration:
+            for common_attr, common_attr_value in common_attr_values.items():
+                assert getattr(control_configuration, common_attr) is common_attr_value
+
+    variadic_attr_values = {}
+    for arg_name, attr_name in variadic_attrs.items():
+        variadic_attr_values[arg_name] = [
+            [
+                getattr(control_configuration, attr_name)
+                for control_configuration in row_configuration
+            ]
+            for row_configuration in row_configurations
+        ]
+
+    return dict(**common_attr_values, **variadic_attr_values)
+
+
+def _get_encoder_matrix_args(
+    row_configurations: typing.List[typing.List[EncoderConfiguration]],
+) -> typing.Dict[str, typing.Any]:
+    return _get_matrix_args(
+        row_configurations,
+        dict(identifiers="identifier", channels="channel"),
+        ["msg_type", "map_mode"],
+    )
+
+
+def _get_button_matrix_args(
+    row_configurations: typing.List[typing.List[ButtonConfiguration]],
+) -> typing.Dict[str, typing.Any]:
+    return _get_matrix_args(
+        row_configurations,
+        dict(identifiers="identifier", channels="channel"),
+        ["msg_type"],
+    )
+
+
 class Elements(ElementsBase):
     @depends(configuration=None)
     def __init__(
@@ -95,8 +178,8 @@ class Elements(ElementsBase):
         # Type checker helpers for implicitly created attributes.
         self.mixer_buttons = None
 
-        self._add_physical_elements()
-        self._add_meta_elements()
+        for name in typing.get_args(ElementName):
+            self._add_element(name)
 
     # The base class' button helpers don't allow for providing
     # an alternate button factory via arguments; we need to reimplement them with
@@ -119,114 +202,60 @@ class Elements(ElementsBase):
     def _create_button(self, identifier, name, **k):
         return BlinkingButtonElement(identifier, name=name, **k)
 
-    def _add_physical_elements(self):
-        for name in [
-            "track_left_button",
-            "track_right_button",
-            "cycle_button",
-            "marker_set_button",
-            "marker_left_button",
-            "marker_right_button",
-            "rewind_button",
-            "fast_forward_button",
-            "stop_button",
-            "play_button",
-            "record_button",
-        ]:
-            control_config = getattr(self._configuration, name)
-            self.add_button(
-                control_config.identifier,
-                name,
-                msg_type=control_config.msg_type,
-                channel=control_config.channel,
-            )
-
-        def get_matrix_args(
-            # List of list of control configurations.
-            row_configurations: typing.List[typing.List[typing.Any]],
-            # Attributes that should be mapped into a list of
-            # lists. Keys are the matrix creation helper argument
-            # name, values are the name of the attribute on individual
-            # control configurations.
-            variadic_attrs: typing.Dict[str, str],
-            # Attributes provided as additional kwargs. These need to
-            # be the same for all individual control configurations.
-            common_attrs: typing.List[str],
-        ):
-            assert len(row_configurations) > 0 and len(row_configurations[0]) > 0
-            example_control = row_configurations[0][0]
-
-            common_attr_values = {}
-            for common_attr in common_attrs:
-                common_attr_values[common_attr] = getattr(example_control, common_attr)
-
-            for row_configuration in row_configurations:
-                assert len(row_configuration) is NUM_TRACKS
-                for control_configuration in row_configuration:
-                    for common_attr, common_attr_value in common_attr_values.items():
-                        assert (
-                            getattr(control_configuration, common_attr)
-                            is common_attr_value
-                        )
-
-            variadic_attr_values = {}
-            for arg_name, attr_name in variadic_attrs.items():
-                variadic_attr_values[arg_name] = [
-                    [
-                        getattr(control_configuration, attr_name)
-                        for control_configuration in row_configuration
-                    ]
-                    for row_configuration in row_configurations
-                ]
-
-            return dict(**common_attr_values, **variadic_attr_values)
-
-        def get_encoder_matrix_args(
-            row_configurations: typing.List[typing.List[EncoderConfiguration]],
-        ):
-            return get_matrix_args(
-                row_configurations,
-                dict(identifiers="identifier", channels="channel"),
-                ["msg_type", "map_mode"],
-            )
-
-        def get_button_matrix_args(
-            row_configurations: typing.List[typing.List[ButtonConfiguration]],
-        ):
-            return get_matrix_args(
-                row_configurations,
-                dict(identifiers="identifier", channels="channel"),
-                ["msg_type"],
-            )
-
-        self.add_button_matrix(
-            base_name="mixer_buttons",
-            **get_button_matrix_args(
-                [
-                    self._configuration.solo_buttons,
-                    self._configuration.mute_buttons,
-                    self._configuration.arm_buttons,
-                ]
-            ),
-        )
-
-        self.add_encoder_matrix(
-            base_name="sliders",
-            **get_encoder_matrix_args([self._configuration.sliders]),
-        )
-        self.add_encoder_matrix(
-            base_name="knobs", **get_encoder_matrix_args([self._configuration.knobs])
-        )
-
-    def _add_meta_elements(self):
-        self.add_submatrix(self.mixer_buttons, "solo_buttons", rows=(0, 1))
-        self.add_submatrix(self.mixer_buttons, "mute_buttons", rows=(1, 2))
-        self.add_submatrix(self.mixer_buttons, "arm_buttons", rows=(2, 3))
-
-        # A subset of the mute buttons are used for scene launch.
-        self.add_submatrix(
-            self.mixer_buttons,
-            "scene_launch_buttons",
-            columns=(0, NUM_SCENES),
-            rows=(1, 2),
-        )
+    # Create the element with the given name. This is the only place
+    # elements should be created, so that `ElementName` stays complete.
+    def _add_element(self, name: ElementName) -> None:
+        configuration = self._configuration
+        match name:
+            case (
+                "track_left_button"
+                | "track_right_button"
+                | "cycle_button"
+                | "marker_set_button"
+                | "marker_left_button"
+                | "marker_right_button"
+                | "rewind_button"
+                | "fast_forward_button"
+                | "stop_button"
+                | "play_button"
+                | "record_button"
+            ):
+                control_config: ButtonConfiguration = getattr(configuration, name)
+                self.add_button(
+                    control_config.identifier,
+                    name,
+                    msg_type=control_config.msg_type,
+                    channel=control_config.channel,
+                )
+            case "mixer_buttons":
+                self.add_button_matrix(
+                    base_name=name,
+                    **_get_button_matrix_args(
+                        [
+                            configuration.solo_buttons,
+                            configuration.mute_buttons,
+                            configuration.arm_buttons,
+                        ]
+                    ),
+                )
+            case "sliders" | "knobs":
+                self.add_encoder_matrix(
+                    base_name=name,
+                    **_get_encoder_matrix_args([getattr(configuration, name)]),
+                )
+            case "solo_buttons":
+                self.add_submatrix(self.mixer_buttons, name, rows=(0, 1))
+            case "mute_buttons":
+                self.add_submatrix(self.mixer_buttons, name, rows=(1, 2))
+            case "arm_buttons":
+                self.add_submatrix(self.mixer_buttons, name, rows=(2, 3))
+            case "scene_launch_buttons":
+                # A subset of the mute buttons are used for scene launch.
+                self.add_submatrix(
+                    self.mixer_buttons,
+                    name,
+                    columns=(0, NUM_SCENES),
+                    rows=(1, 2),
+                )
+            case _:
+                typing.assert_never(name)

@@ -141,6 +141,21 @@ configuration = Configuration(
 
 See [configuration.py](configuration.py) for more details and the full list of settings.
 
+You can also rebind controls in specific modes. For example, to
+control parameters 1-16 of the selected device (e.g. Macros 1-16 of a
+rack) with the knobs and faders in CTRL mode:
+
+```python
+# user.py
+from .configuration import Configuration
+
+configuration = Configuration(
+    override_elements={
+        "ctrl": [(("knobs", "sliders"), "Device", "parameter_controls")],
+    },
+)
+```
+
 ### Development
 
 [Poetry](https://python-poetry.org/) must be installed to use the dev

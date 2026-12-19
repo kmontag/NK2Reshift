@@ -18,6 +18,10 @@ import typing
 
 from ableton.v3.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, MIDI_PB_TYPE
 
+if typing.TYPE_CHECKING:
+    # Type-only, since `elements` imports this module.
+    from .elements import ElementName
+
 DEFAULT_CHANNEL = 0
 MAP_MODES = Live.MidiMap.MapMode
 
@@ -60,6 +64,17 @@ def pb_encoder(channel=DEFAULT_CHANNEL):
         channel=channel,
         map_mode=MAP_MODES.absolute,
     )
+
+
+ModeName = typing.Literal["default", "shift", "alt", "ctrl"]
+
+# An element name, or a tuple of element names to be combined into a
+# single control list in the given order.
+OverrideElement = typing.Union["ElementName", typing.Tuple["ElementName", ...]]
+
+# Element, component name, attribute name, e.g. (("knobs", "sliders"),
+# "Device", "parameter_controls").
+ElementOverride = typing.Tuple[OverrideElement, str, str]
 
 
 class Configuration(typing.NamedTuple):
@@ -111,6 +126,40 @@ class Configuration(typing.NamedTuple):
     # The mode active at startup. Options are: default, shift, alt,
     # ctrl.
     initial_mode: str = "default"
+
+    # Use Live's legacy "best of" parameter banks instead of the
+    # framework's default banks. These pick slightly different
+    # parameters for built-in devices, matching the original
+    # NanoKontrol2Shift script, and provide at most 8 parameters per
+    # device.
+    use_best_of_banks: bool = False
+
+    # Bind elements to component attributes in specific modes. Each
+    # override replaces the mode's own binding for the same component
+    # and attribute, if any. For example, to control parameters 1-16
+    # of the selected device (e.g. Macros 1-16 of a rack) with the
+    # knobs and sliders in CTRL mode:
+    #
+    #   override_elements = {
+    #       "ctrl": [(("knobs", "sliders"), "Device", "parameter_controls")]
+    #   }
+    #
+    # The element can be a single name, or a tuple of names to combine
+    # several elements into one list of controls. Controls are taken
+    # in the order the names are listed, and each matrix contributes
+    # all of its controls. In the example above, the knobs are
+    # parameters 1-8 and the sliders are parameters 9-16. Listing
+    # ("sliders", "knobs") instead would swap them. Single buttons can
+    # be mixed in too, e.g. ("solo_buttons", "cycle_button") gives 9
+    # buttons.
+    #
+    # Combining elements takes them away from their other bindings in
+    # that mode, e.g. the sliders stop controlling volume in CTRL mode
+    # above, and get them back when the mode is left.
+    #
+    # Valid element names are listed in `ElementName`. Component and
+    # attribute names are those used in `create_mappings`.
+    override_elements: typing.Dict[ModeName, typing.List[ElementOverride]] = {}
 
 
 # To use the original NanoKontrol2Shift configuration, do something
