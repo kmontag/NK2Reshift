@@ -6,7 +6,7 @@ from ableton.v3.control_surface.elements import ButtonMatrixElement
 from ableton.v3.control_surface.mode import CallFunctionMode
 
 from .configuration import Configuration, ModeName, OverrideElement
-from .elements import NUM_TRACKS
+from .elements import NUM_TRACKS, ElementName
 
 SHIFT_BUTTON = "stop_button"
 ALT_BUTTON = "play_button"
@@ -63,6 +63,17 @@ def create_mappings(
     if unknown_modes:
         raise ValueError(f"Unknown modes in override_elements: {unknown_modes}")
 
+    # Catch unknown names here as well as in the type checker, since
+    # `user.py` usually isn't type-checked.
+    unknown_elements = {
+        name
+        for overrides in configuration.override_elements.values()
+        for element, _, _ in overrides
+        for name in ((element,) if isinstance(element, str) else element)
+    } - set(typing.get_args(ElementName))
+    if unknown_elements:
+        raise ValueError(f"Unknown elements in override_elements: {unknown_elements}")
+
     # Resolve an override's element to the name of an attribute on the
     # elements container. A tuple of names is combined into a single-row
     # matrix, created once and shared across modes.
@@ -75,9 +86,7 @@ def create_mappings(
         if not hasattr(elements, name):
             controls: typing.List[typing.Any] = []
             for part in element:
-                control = getattr(elements, part, None)
-                if control is None:
-                    raise ValueError(f"Unknown element in override_elements: {part}")
+                control = getattr(elements, part)
                 if isinstance(control, ButtonMatrixElement):
                     controls.extend(c for row in control._orig_buttons for c in row)
                 else:

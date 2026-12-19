@@ -18,6 +18,10 @@ import typing
 
 from ableton.v3.control_surface import MIDI_CC_TYPE, MIDI_NOTE_TYPE, MIDI_PB_TYPE
 
+if typing.TYPE_CHECKING:
+    # Type-only, since `elements` imports this module.
+    from .elements import ElementName
+
 DEFAULT_CHANNEL = 0
 MAP_MODES = Live.MidiMap.MapMode
 
@@ -66,7 +70,7 @@ ModeName = typing.Literal["default", "shift", "alt", "ctrl"]
 
 # An element name, or a tuple of element names to be combined into a
 # single control list in the given order.
-OverrideElement = typing.Union[str, typing.Tuple[str, ...]]
+OverrideElement = typing.Union["ElementName", typing.Tuple["ElementName", ...]]
 
 # Element, component name, attribute name, e.g. (("knobs", "sliders"),
 # "Device", "parameter_controls").
@@ -146,7 +150,7 @@ class Configuration(typing.NamedTuple):
     # that mode, e.g. the sliders stop controlling volume in CTRL mode
     # above, and get them back when the mode is left.
     #
-    # Element names are attributes of `Elements`. Component and
+    # Valid element names are listed in `ElementName`. Component and
     # attribute names are those used in `create_mappings`.
     override_elements: typing.Dict[ModeName, typing.List[ElementOverride]] = {}
 
