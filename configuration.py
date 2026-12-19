@@ -216,31 +216,32 @@ class Configuration(typing.NamedTuple):
 #
 #   configuration = NanoKontrol2ShiftConfiguration()
 #
-class NanoKontrol2ShiftConfiguration(Configuration):
-    """
-    Control mappings from the original NanoKontrol2Shift layout.
-    """
-
-    track_left_button = cc_button(40)
-    track_right_button = cc_button(41)
-
-    cycle_button = cc_button(42)
-    marker_set_button = cc_button(43)
-    marker_left_button = cc_button(44)
-    marker_right_button = cc_button(45)
-
-    rewind_button = cc_button(46)
-    fast_forward_button = cc_button(47)
-    stop_button = cc_button(48)
-    play_button = cc_button(49)
-    record_button = cc_button(50)
-
-    solo_buttons = [cc_button(16 + i) for i in range(8)]
-    mute_buttons = [cc_button(24 + i) for i in range(8)]
-    arm_buttons = [cc_button(32 + i) for i in range(8)]
-
-    sliders = [cc_encoder(i) for i in range(8)]
-    knobs = [cc_encoder(8 + i) for i in range(8)]
+# Control mappings from the original NanoKontrol2Shift layout. Other
+# settings can be passed as keyword arguments, e.g.
+# `NanoKontrol2ShiftConfiguration(initial_mode="ctrl")`.
+#
+# This is a function rather than a `Configuration` subclass, since
+# fields overridden in a NamedTuple subclass shadow the values passed
+# to the constructor.
+def NanoKontrol2ShiftConfiguration(**overrides: typing.Any) -> Configuration:
+    return Configuration(
+        track_left_button=cc_button(40),
+        track_right_button=cc_button(41),
+        cycle_button=cc_button(42),
+        marker_set_button=cc_button(43),
+        marker_left_button=cc_button(44),
+        marker_right_button=cc_button(45),
+        rewind_button=cc_button(46),
+        fast_forward_button=cc_button(47),
+        stop_button=cc_button(48),
+        play_button=cc_button(49),
+        record_button=cc_button(50),
+        solo_buttons=[cc_button(16 + i) for i in range(8)],
+        mute_buttons=[cc_button(24 + i) for i in range(8)],
+        arm_buttons=[cc_button(32 + i) for i in range(8)],
+        sliders=[cc_encoder(i) for i in range(8)],
+        knobs=[cc_encoder(8 + i) for i in range(8)],
+    )._replace(**overrides)
 
 
 class ConfigurationError(Exception):

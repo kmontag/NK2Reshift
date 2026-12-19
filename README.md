@@ -164,6 +164,7 @@ is called whenever a Set is loaded:
 # user.py
 from .configuration import Configuration, ConfigurationContext
 
+
 def get_configuration(context: ConfigurationContext) -> Configuration:
     if any(track.name == "Synths" for track in context.song.tracks):
         return Configuration(initial_mode="ctrl")

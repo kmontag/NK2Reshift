@@ -16,8 +16,10 @@ python = ">=3.12"
 # Type stubs for the `Live` module. Releases track Live versions.
 ableton-live-stubs = "12.3.6.post8"
 decompyle3 = "~3.9.0"
-pyright = "1.1.345"
-ruff = "0.1.13"
+# The nodejs extra installs Node.js as a wheel, so pyright doesn't need
+# a system Node.js or its own download.
+pyright = { version = "1.1.414", extras = ["nodejs"] }
+ruff = "0.17.8"
 
 # Packages available at runtime in Live.
 decorator = "5.1.0"
@@ -47,15 +49,19 @@ target-version = "py311"
 extend-exclude = ["__ext__"]
 
 [tool.ruff.lint]
+# Rules are listed explicitly rather than extending ruff's defaults,
+# which change between ruff versions.
+#
 # - ARG: unused arguments
 # - B: flake8-bugbear
 # - E: pycodestyle errors
+# - F: pyflakes
 # - I: import sorting
 # - W: pycodestyle warnings
-extend-select = ["ARG", "B", "E", "I", "W"]
+select = ["ARG", "B", "E", "F", "I", "W"]
 # Turn off strict max line length; B950 allows for exceeding the max
 # line length in some cases.
-extend-ignore = ["E501"]
+ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 # Explicitly specify Live as a standard library to avoid potential
