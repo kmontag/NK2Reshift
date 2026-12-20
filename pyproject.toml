@@ -19,6 +19,7 @@ decompyle3 = "~3.9.0"
 # The nodejs extra installs Node.js as a wheel, so pyright doesn't need
 # a system Node.js or its own download.
 pyright = { version = "1.1.414", extras = ["nodejs"] }
+pytest = "9.2.0"
 ruff = "0.17.8"
 
 # Packages available at runtime in Live.
@@ -33,7 +34,9 @@ build-backend = "poetry.core.masonry.api"
 [tool.pyright]
 pythonVersion = "3.11"
 
-exclude = ["**/__pycache__/", ".git/", ".venv/", "__ext__/"]
+# `tests/user_py` holds example `user.py` files, many deliberately
+# invalid.
+exclude = ["**/__pycache__/", ".git/", ".venv/", "__ext__/", "tests/user_py/"]
 extraPaths = ["./__ext__/System_MIDIRemoteScripts"]
 
 # Suppress warnings about the Live module not existing.
@@ -46,7 +49,7 @@ venv = ".venv"
 [tool.ruff]
 target-version = "py311"
 # Exclude generated libs.
-extend-exclude = ["__ext__"]
+extend-exclude = ["__ext__", "tests/user_py"]
 
 [tool.ruff.lint]
 # Enable every rule, except those that conflict with the formatter or
@@ -77,6 +80,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # The package name is chosen by users when installing the script.
 "__init__.py" = ["N999"]
+# The tests directory isn't a package, since pytest would then import
+# the script's `__init__.py`, and test values are clearest inline.
+"tests/*" = ["INP001", "PLR2004"]
 
 [tool.ruff.lint.isort]
 # Explicitly specify Live as a standard library to avoid potential

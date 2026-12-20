@@ -39,6 +39,10 @@ endif
 check: .make.poetry-install $(ABLETON_PY_FILES)
 	poetry run pyright .
 
+.PHONY: test
+test: .make.poetry-install
+	poetry run pytest tests
+
 .PHONY: lint
 lint: .make.poetry-install
 	poetry run ruff format --check .
